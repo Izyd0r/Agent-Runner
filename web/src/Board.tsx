@@ -12,18 +12,19 @@ import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { api } from './api'
 import RunLogModal from './RunLogModal'
-import { COLUMN_COLORS, RUN_COLOR, isActive, type Agent, type BoardColumn, type Member, type Run, type Task } from './types'
+import {
+  COLUMN_COLORS, RUN_COLOR, hasPerm, isActive,
+  type Agent, type BoardColumn, type Member, type Project, type Run, type Task,
+} from './types'
 
 type AssigneeGroups = { group: string; items: { value: string; label: string }[] }[]
-type NewTask = { title: string; description: string | null; assignee: string } // assignee: 'a:<id>' | 'u:<id>' | ''
+type NewTask = { title: string; description: string | null; assignee: string }
 
 const parseAssignee = (v: string) => ({
   assigneeUserId: v.startsWith('u:') ? v.slice(2) : null,
   assigneeAgentId: v.startsWith('a:') ? v.slice(2) : null,
 })
 
-// Columns only shuffle visually while a *column* is being dragged. Without this guard, dragging a task
-// over the board would also make the columns shift to "make room" for it.
 const columnStrategy: SortingStrategy = args =>
   args.activeIndex === -1 ? null : horizontalListSortingStrategy(args)
 
@@ -36,7 +37,7 @@ function formatDuration(startIso: string, endIso?: string | null): string {
   return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
 }
 
-export default function Board({ projectId }: { projectId: string }) {
+export default function Board({ projectId, project }: { projectId: string; project?: Project }) {
   const qc = useQueryClient()
   const base = `/projects/${projectId}`
   const [createOpened, { open: openCreate, close: closeCreate }] = useDisclosure(false)
@@ -48,6 +49,13 @@ export default function Board({ projectId }: { projectId: string }) {
   const [editingField, setEditingField] = useState<'title' | 'description' | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const [draftDesc, setDraftDesc] = useState('')
+
+  const canCreateTasks   = hasPerm(project, 'CreateTasks')
+  const canEditTasks     = hasPerm(project, 'EditTasks')
+  const canMoveTasks     = hasPerm(project, 'MoveTasks')
+  const canDeleteTasks   = hasPerm(project, 'DeleteTasks')
+  const canManageColumns = hasPerm(project, 'ManageColumns')
+  const canRunAgents     = hasPerm(project, 'RunAgents')
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
@@ -184,7 +192,6 @@ export default function Board({ projectId }: { projectId: string }) {
     onError,
   })
 
-  // Inline "+ Add task" at the bottom of a column: title, prompt and assignee; lands in that column.
   const [lastAssignee, setLastAssignee] = useState<string>(() => {
     try { return localStorage.getItem(`lastAssignee:${projectId}`) ?? '' } catch { return '' }
   })
@@ -233,12 +240,13 @@ export default function Board({ projectId }: { projectId: string }) {
   })
 
   function moveTask(task: Task, columnId: string) {
-    if (task.columnId === columnId) return
+    if (!canMoveTasks || task.columnId === columnId) return
     const maxPos = Math.max(0, ...tasks.filter(t => t.columnId === columnId).map(t => t.position))
     move.mutate({ id: task.id, columnId, position: maxPos + 1 })
   }
 
   function moveColumnTo(id: string, toIndex: number) {
+    if (!canManageColumns) return
     const ids = sortedColumns.map(c => c.id)
     const from = ids.indexOf(id)
     if (from < 0 || toIndex < 0 || toIndex >= ids.length || from === toIndex) return
@@ -249,16 +257,19 @@ export default function Board({ projectId }: { projectId: string }) {
     if (!e.over) return
 
     if (e.active.data.current?.type === 'column') {
+      if (!canManageColumns) return
       moveColumnTo(e.active.id as string, sortedColumns.findIndex(c => c.id === e.over!.id))
       return
     }
 
+    if (!canMoveTasks) return
     const task = tasks.find(t => t.id === e.active.id)
     if (!task) return
     moveTask(task, e.over.id as string)
   }
 
   function deleteColumn(col: BoardColumn) {
+    if (!canManageColumns) return
     const target = sortedColumns.find(c => c.id !== col.id)
     if (!target) {
       notifications.show({ color: 'red', message: 'A board needs at least one column.' })
@@ -275,6 +286,7 @@ export default function Board({ projectId }: { projectId: string }) {
   }
 
   const startEditTitle = (t: Task) => {
+    if (!canEditTasks) return
     setDraftTitle(t.title)
     setEditingField('title')
   }
@@ -293,6 +305,7 @@ export default function Board({ projectId }: { projectId: string }) {
   }
 
   const startEditDescription = (t: Task) => {
+    if (!canEditTasks) return
     setDraftDesc(t.description ?? '')
     setEditingField('description')
   }
@@ -311,6 +324,7 @@ export default function Board({ projectId }: { projectId: string }) {
   }
 
   const changeAssignee = (t: Task, val: string | null) => {
+    if (!canEditTasks) return
     const v = val ?? ''
     updateTask.mutate({
       id: t.id,
@@ -353,59 +367,68 @@ export default function Board({ projectId }: { projectId: string }) {
     <>
       <Group justify="space-between" mb="md">
         <Text size="sm" c="dimmed">
-          {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} · Click any card to inspect or edit inline
+          {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+          {canEditTasks ? ' · Click any card to inspect or edit inline' : ' · Click any card to inspect'}
         </Text>
-        <Button onClick={openCreate}>+ New task</Button>
+        {canCreateTasks && <Button onClick={openCreate}>+ New task</Button>}
       </Group>
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <SortableContext items={sortedColumns.map(c => c.id)} strategy={columnStrategy}>
-        <Group wrap="nowrap" align="flex-start" gap="md" style={{ overflowX: 'auto', paddingBottom: 12 }}>
-          {sortedColumns.map((col, idx) => {
-            const colTasks = tasks.filter(t => t.columnId === col.id).sort((a, b) => a.position - b.position)
-            return (
-              <ColumnView
-                key={col.id}
-                column={col}
-                count={colTasks.length}
-                onEdit={() => setEditingColumn(col)}
-                onDelete={() => deleteColumn(col)}
-                assigneeData={assigneeData}
-                defaultAssignee={defaultAssignee}
-                onAddTask={v => quickAdd.mutateAsync({ columnId: col.id, ...v })}
-                onMoveLeft={idx > 0 ? () => moveColumnTo(col.id, idx - 1) : undefined}
-                onMoveRight={idx < sortedColumns.length - 1 ? () => moveColumnTo(col.id, idx + 1) : undefined}
-              >
-                {colTasks.map(t => {
-                  const tRuns = taskRuns(t.id)
-                  const latest = tRuns[0]
-                  return (
-                    <TaskCard
-                      key={t.id}
-                      task={t}
-                      column={col}
-                      columns={sortedColumns}
-                      assignee={assigneeInfo(t)}
-                      run={latest}
-                      attemptCount={tRuns.length}
-                      starting={startRun.isPending && startRun.variables === t.id}
-                      onOpen={() => openTaskDrawer(t)}
-                      onDelete={() => remove.mutate(t.id)}
-                      onMoveColumn={id => moveTask(t, id)}
-                      onRun={() => startRun.mutate(t.id)}
-                      onLogs={() => setLogRunId(latest?.id ?? null)}
-                    />
-                  )
-                })}
-              </ColumnView>
-            )
-          })}
-          <AddColumn onAdd={name => addColumn.mutate(name)} loading={addColumn.isPending} />
-        </Group>
+          <Group wrap="nowrap" align="flex-start" gap="md" style={{ overflowX: 'auto', paddingBottom: 12 }}>
+            {sortedColumns.map((col, idx) => {
+              const colTasks = tasks.filter(t => t.columnId === col.id).sort((a, b) => a.position - b.position)
+              return (
+                <ColumnView
+                  key={col.id}
+                  column={col}
+                  count={colTasks.length}
+                  canManageColumns={canManageColumns}
+                  canCreateTasks={canCreateTasks}
+                  canMoveTasks={canMoveTasks}
+                  onEdit={() => setEditingColumn(col)}
+                  onDelete={() => deleteColumn(col)}
+                  assigneeData={assigneeData}
+                  defaultAssignee={defaultAssignee}
+                  onAddTask={v => quickAdd.mutateAsync({ columnId: col.id, ...v })}
+                  onMoveLeft={idx > 0 ? () => moveColumnTo(col.id, idx - 1) : undefined}
+                  onMoveRight={idx < sortedColumns.length - 1 ? () => moveColumnTo(col.id, idx + 1) : undefined}
+                >
+                  {colTasks.map(t => {
+                    const tRuns = taskRuns(t.id)
+                    const latest = tRuns[0]
+                    return (
+                      <TaskCard
+                        key={t.id}
+                        task={t}
+                        column={col}
+                        columns={sortedColumns}
+                        assignee={assigneeInfo(t)}
+                        run={latest}
+                        attemptCount={tRuns.length}
+                        starting={startRun.isPending && startRun.variables === t.id}
+                        canMoveTasks={canMoveTasks}
+                        canDeleteTasks={canDeleteTasks}
+                        canRunAgents={canRunAgents}
+                        onOpen={() => openTaskDrawer(t)}
+                        onDelete={() => remove.mutate(t.id)}
+                        onMoveColumn={id => moveTask(t, id)}
+                        onRun={() => startRun.mutate(t.id)}
+                        onLogs={() => setLogRunId(latest?.id ?? null)}
+                      />
+                    )
+                  })}
+                </ColumnView>
+              )
+            })}
+            {canManageColumns && (
+              <AddColumn onAdd={name => addColumn.mutate(name)} loading={addColumn.isPending} />
+            )}
+          </Group>
         </SortableContext>
       </DndContext>
 
-      {/* Click-to-edit Task Detail Drawer */}
+      {/* Task Detail Drawer */}
       <Drawer
         opened={!!detailTask}
         onClose={() => { setDetailTaskId(null); setEditingField(null) }}
@@ -426,9 +449,9 @@ export default function Board({ projectId }: { projectId: string }) {
       >
         {detailTask && (
           <Stack gap="md">
-            {/* Click-to-edit Title */}
+            {/* Title */}
             <Group justify="space-between" align="flex-start" wrap="nowrap">
-              {editingField === 'title' ? (
+              {editingField === 'title' && canEditTasks ? (
                 <TextInput
                   value={draftTitle}
                   onChange={e => setDraftTitle(e.currentTarget.value)}
@@ -443,13 +466,13 @@ export default function Board({ projectId }: { projectId: string }) {
                   autoFocus
                 />
               ) : (
-                <Tooltip label="Click to edit title" openDelay={400}>
+                <Tooltip label="Click to edit title" openDelay={400} disabled={!canEditTasks}>
                   <Title
                     order={4}
                     onClick={() => startEditTitle(detailTask)}
                     style={{
                       flex: 1,
-                      cursor: 'text',
+                      cursor: canEditTasks ? 'text' : 'default',
                       padding: '4px 6px',
                       marginLeft: -6,
                       borderRadius: 4,
@@ -460,18 +483,21 @@ export default function Board({ projectId }: { projectId: string }) {
                 </Tooltip>
               )}
 
-              <Button size="xs" variant="subtle" color="red" onClick={() => remove.mutate(detailTask.id)}>
-                Delete
-              </Button>
+              {canDeleteTasks && (
+                <Button size="xs" variant="subtle" color="red" onClick={() => remove.mutate(detailTask.id)}>
+                  Delete
+                </Button>
+              )}
             </Group>
 
-            {/* Inline Column & Assignee Pickers */}
+            {/* Column & Assignee Pickers */}
             <SimpleGrid cols={2}>
               <Select
                 label="Column"
                 size="xs"
                 data={sortedColumns.map(c => ({ value: c.id, label: c.name }))}
                 value={detailTask.columnId}
+                disabled={!canMoveTasks}
                 onChange={v => v && moveTask(detailTask, v)}
                 allowDeselect={false}
               />
@@ -481,6 +507,7 @@ export default function Board({ projectId }: { projectId: string }) {
                 data={assigneeData}
                 clearable
                 placeholder="Unassigned"
+                disabled={!canEditTasks}
                 value={
                   detailTask.assigneeAgentId
                     ? `a:${detailTask.assigneeAgentId}`
@@ -492,18 +519,20 @@ export default function Board({ projectId }: { projectId: string }) {
               />
             </SimpleGrid>
 
-            {/* Click-to-edit Agent Prompt / Description */}
+            {/* Agent Prompt / Description */}
             <div>
               <Group justify="space-between" mb={4}>
                 <Text size="xs" fw={600} c="dimmed">
                   {detailTask.assigneeAgentId ? 'Prompt / Task instructions' : 'Description / Prompt'}
                 </Text>
-                <Text size="11px" c="dimmed">
-                  {editingField === 'description' ? 'Ctrl+Enter to save · Esc to cancel' : 'Click below to edit'}
-                </Text>
+                {canEditTasks && (
+                  <Text size="11px" c="dimmed">
+                    {editingField === 'description' ? 'Ctrl+Enter to save · Esc to cancel' : 'Click below to edit'}
+                  </Text>
+                )}
               </Group>
 
-              {editingField === 'description' ? (
+              {editingField === 'description' && canEditTasks ? (
                 <Stack gap={6}>
                   <Textarea
                     value={draftDesc}
@@ -534,7 +563,7 @@ export default function Board({ projectId }: { projectId: string }) {
                   radius="sm"
                   onClick={() => startEditDescription(detailTask)}
                   style={{
-                    cursor: 'text',
+                    cursor: canEditTasks ? 'text' : 'default',
                     minHeight: 88,
                     backgroundColor: 'var(--mantine-color-dark-8)',
                   }}
@@ -545,7 +574,9 @@ export default function Board({ projectId }: { projectId: string }) {
                     </Text>
                   ) : (
                     <Text size="sm" c="dimmed" fs="italic">
-                      Click to write instructions or a prompt for the agent…
+                      {canEditTasks
+                        ? 'Click to write instructions or a prompt for the agent…'
+                        : 'No description provided.'}
                     </Text>
                   )}
                 </Paper>
@@ -559,20 +590,22 @@ export default function Board({ projectId }: { projectId: string }) {
                   <Text size="sm" fw={600}>
                     Agent Execution ({detailRuns.length} {detailRuns.length === 1 ? 'attempt' : 'attempts'})
                   </Text>
-                  <Button
-                    size="xs"
-                    color="teal"
-                    disabled={isActive(detailLatestRun)}
-                    loading={startRun.isPending && startRun.variables === detailTask.id}
-                    onClick={() => startRun.mutate(detailTask.id)}
-                  >
-                    {detailRuns.length > 0 ? '↻ Re-run prompt' : '▶ Run prompt'}
-                  </Button>
+                  {canRunAgents && (
+                    <Button
+                      size="xs"
+                      color="teal"
+                      disabled={isActive(detailLatestRun)}
+                      loading={startRun.isPending && startRun.variables === detailTask.id}
+                      onClick={() => startRun.mutate(detailTask.id)}
+                    >
+                      {detailRuns.length > 0 ? '↻ Re-run prompt' : '▶ Run prompt'}
+                    </Button>
+                  )}
                 </Group>
 
                 {detailRuns.length === 0 ? (
                   <Text size="xs" c="dimmed">
-                    No runs yet. Click &ldquo;Run prompt&rdquo; to dispatch the assigned agent.
+                    No runs yet.{canRunAgents ? ' Click “Run prompt” to dispatch the assigned agent.' : ''}
                   </Text>
                 ) : (
                   <Stack gap="xs">
@@ -644,8 +677,14 @@ export default function Board({ projectId }: { projectId: string }) {
               {...createForm.getInputProps('columnId')}
               onChange={v => createForm.setFieldValue('columnId', v ?? '')}
             />
-            <Select label="Assignee" data={assigneeData} clearable placeholder="Unassigned"
-              {...createForm.getInputProps('assignee')} onChange={v => createForm.setFieldValue('assignee', v ?? '')} />
+            <Select
+              label="Assignee"
+              data={assigneeData}
+              clearable
+              placeholder="Unassigned"
+              {...createForm.getInputProps('assignee')}
+              onChange={v => createForm.setFieldValue('assignee', v ?? '')}
+            />
             <Group justify="flex-end">
               <Button variant="default" onClick={closeCreate}>Cancel</Button>
               <Button type="submit" loading={create.isPending}>Create task</Button>
@@ -701,9 +740,15 @@ export default function Board({ projectId }: { projectId: string }) {
   )
 }
 
-function ColumnView({ column, count, onEdit, onDelete, onAddTask, assigneeData, defaultAssignee, onMoveLeft, onMoveRight, children }: {
+function ColumnView({
+  column, count, canManageColumns, canCreateTasks, canMoveTasks,
+  onEdit, onDelete, onAddTask, assigneeData, defaultAssignee, onMoveLeft, onMoveRight, children,
+}: {
   column: BoardColumn
   count: number
+  canManageColumns: boolean
+  canCreateTasks: boolean
+  canMoveTasks: boolean
   onEdit: () => void
   onDelete: () => void
   onAddTask: (v: NewTask) => Promise<unknown>
@@ -713,11 +758,10 @@ function ColumnView({ column, count, onEdit, onDelete, onAddTask, assigneeData, 
   onMoveRight?: () => void
   children: React.ReactNode
 }) {
-  // Sortable = draggable (to reorder columns, via the header handle) + droppable (tasks land on it).
   const {
     attributes, listeners, setNodeRef, setActivatorNodeRef,
     transform, transition, isDragging, isOver, active,
-  } = useSortable({ id: column.id, data: { type: 'column' } })
+  } = useSortable({ id: column.id, data: { type: 'column' }, disabled: !canManageColumns })
   const taskIsOver = isOver && active?.data.current?.type === 'task'
 
   return (
@@ -742,20 +786,22 @@ function ColumnView({ column, count, onEdit, onDelete, onAddTask, assigneeData, 
     >
       <Group justify="space-between" mb="sm" wrap="nowrap">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <Tooltip label="Drag to reorder column" openDelay={400}>
-            <ActionIcon
-              ref={setActivatorNodeRef}
-              size="xs"
-              variant="subtle"
-              color="gray"
-              aria-label={`Drag column ${column.name}`}
-              {...attributes}
-              {...listeners}
-              style={{ cursor: 'grab', touchAction: 'none', flexShrink: 0 }}
-            >
-              ⋮⋮
-            </ActionIcon>
-          </Tooltip>
+          {canManageColumns && (
+            <Tooltip label="Drag to reorder column" openDelay={400}>
+              <ActionIcon
+                ref={setActivatorNodeRef}
+                size="xs"
+                variant="subtle"
+                color="gray"
+                aria-label={`Drag column ${column.name}`}
+                {...attributes}
+                {...listeners}
+                style={{ cursor: 'grab', touchAction: 'none', flexShrink: 0 }}
+              >
+                ⋮⋮
+              </ActionIcon>
+            </Tooltip>
+          )}
           <Box
             w={8}
             h={8}
@@ -778,20 +824,22 @@ function ColumnView({ column, count, onEdit, onDelete, onAddTask, assigneeData, 
           <Badge size="xs" variant="light" color={column.color} circle>
             {count}
           </Badge>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <ActionIcon size="xs" variant="subtle" color="gray" aria-label={`Actions for column ${column.name}`}>
-                ⋯
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={onEdit}>Edit column</Menu.Item>
-              <Menu.Item disabled={!onMoveLeft} onClick={onMoveLeft}>Move left</Menu.Item>
-              <Menu.Item disabled={!onMoveRight} onClick={onMoveRight}>Move right</Menu.Item>
-              <Menu.Divider />
-              <Menu.Item color="red" onClick={onDelete}>Delete column</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          {canManageColumns && (
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon size="xs" variant="subtle" color="gray" aria-label={`Actions for column ${column.name}`}>
+                  ⋯
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={onEdit}>Edit column</Menu.Item>
+                <Menu.Item disabled={!onMoveLeft} onClick={onMoveLeft}>Move left</Menu.Item>
+                <Menu.Item disabled={!onMoveRight} onClick={onMoveRight}>Move right</Menu.Item>
+                <Menu.Divider />
+                <Menu.Item color="red" onClick={onDelete}>Delete column</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          )}
         </Group>
       </Group>
 
@@ -807,13 +855,15 @@ function ColumnView({ column, count, onEdit, onDelete, onAddTask, assigneeData, 
             }}
           >
             <Text size="xs" c="dimmed" ta="center">
-              Drop tasks here
+              {canMoveTasks ? 'Drop tasks here' : 'No tasks'}
             </Text>
           </Paper>
         )}
       </Stack>
 
-      <AddTask onAdd={onAddTask} assigneeData={assigneeData} defaultAssignee={defaultAssignee} />
+      {canCreateTasks && (
+        <AddTask onAdd={onAddTask} assigneeData={assigneeData} defaultAssignee={defaultAssignee} />
+      )}
     </Paper>
   )
 }
@@ -838,11 +888,10 @@ function AddTask({ onAdd, assigneeData, defaultAssignee }: {
     setBusy(true)
     try {
       await onAdd({ title: t, description: description.trim() || null, assignee })
-      // stay open for the next task; keep the assignee, clear the text
       setTitle('')
       setDescription('')
     } catch {
-      // the mutation's onError already shows a toast; keep everything so nothing is lost
+      // handled by mutation onError
     } finally {
       setBusy(false)
     }
@@ -939,7 +988,11 @@ function AddColumn({ onAdd, loading }: { onAdd: (name: string) => void; loading:
   )
 }
 
-function TaskCard({ task, column, columns, assignee, run, attemptCount, starting, onOpen, onDelete, onMoveColumn, onRun, onLogs }: {
+function TaskCard({
+  task, column, columns, assignee, run, attemptCount, starting,
+  canMoveTasks, canDeleteTasks, canRunAgents,
+  onOpen, onDelete, onMoveColumn, onRun, onLogs,
+}: {
   task: Task
   column?: BoardColumn
   columns: BoardColumn[]
@@ -947,16 +1000,24 @@ function TaskCard({ task, column, columns, assignee, run, attemptCount, starting
   run?: Run
   attemptCount: number
   starting: boolean
+  canMoveTasks: boolean
+  canDeleteTasks: boolean
+  canRunAgents: boolean
   onOpen: () => void
   onDelete: () => void
   onMoveColumn: (columnId: string) => void
   onRun: () => void
   onLogs: () => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id, data: { type: 'task' } })
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: task.id,
+    data: { type: 'task' },
+    disabled: !canMoveTasks,
+  })
 
   const active = isActive(run)
   const accentColor = run ? RUN_COLOR[run.status] : column?.color ?? 'gray'
+  const showMenu = canMoveTasks || canDeleteTasks
 
   return (
     <Paper
@@ -978,55 +1039,65 @@ function TaskCard({ task, column, columns, assignee, run, attemptCount, starting
         {/* Header: Dedicated Drag Handle + Title + Overflow Menu */}
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap={6}>
           <Group gap={6} wrap="nowrap" align="flex-start" style={{ flex: 1, minWidth: 0 }}>
-            <Tooltip label="Drag to move" openDelay={400}>
-              <ActionIcon
-                size="xs"
-                variant="subtle"
-                color="gray"
-                aria-label="Drag task"
-                {...listeners}
-                {...attributes}
-                onClick={e => e.stopPropagation()}
-                style={{ cursor: 'grab', touchAction: 'none', marginTop: 2, flexShrink: 0 }}
-              >
-                ⋮⋮
-              </ActionIcon>
-            </Tooltip>
+            {canMoveTasks && (
+              <Tooltip label="Drag to move" openDelay={400}>
+                <ActionIcon
+                  size="xs"
+                  variant="subtle"
+                  color="gray"
+                  aria-label="Drag task"
+                  {...listeners}
+                  {...attributes}
+                  onClick={e => e.stopPropagation()}
+                  style={{ cursor: 'grab', touchAction: 'none', marginTop: 2, flexShrink: 0 }}
+                >
+                  ⋮⋮
+                </ActionIcon>
+              </Tooltip>
+            )}
             <Text size="sm" fw={600} lineClamp={2} style={{ lineHeight: 1.35 }}>
               {task.title}
             </Text>
           </Group>
 
-          <div onClick={e => e.stopPropagation()}>
-            <Menu position="bottom-end" withinPortal>
-              <Menu.Target>
-                <ActionIcon size="xs" variant="subtle" color="gray" aria-label={`Actions for ${task.title}`}>
-                  ⋯
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>Move to</Menu.Label>
-                {columns.filter(c => c.id !== task.columnId).map(c => (
-                  <Menu.Item key={c.id} onClick={() => onMoveColumn(c.id)}>
-                    {c.name}
-                  </Menu.Item>
-                ))}
-                <Menu.Divider />
-                <Menu.Item color="red" onClick={onDelete}>Delete task</Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </div>
+          {showMenu && (
+            <div onClick={e => e.stopPropagation()}>
+              <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                  <ActionIcon size="xs" variant="subtle" color="gray" aria-label={`Actions for ${task.title}`}>
+                    ⋯
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {canMoveTasks && (
+                    <>
+                      <Menu.Label>Move to</Menu.Label>
+                      {columns.filter(c => c.id !== task.columnId).map(c => (
+                        <Menu.Item key={c.id} onClick={() => onMoveColumn(c.id)}>
+                          {c.name}
+                        </Menu.Item>
+                      ))}
+                    </>
+                  )}
+                  {canMoveTasks && canDeleteTasks && <Menu.Divider />}
+                  {canDeleteTasks && (
+                    <Menu.Item color="red" onClick={onDelete}>Delete task</Menu.Item>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+            </div>
+          )}
         </Group>
 
         {/* Prompt preview */}
         {task.description && (
-          <Text size="xs" c="dimmed" lineClamp={2} pl={24}>
+          <Text size="xs" c="dimmed" lineClamp={2} pl={canMoveTasks ? 24 : 0}>
             {task.description}
           </Text>
         )}
 
         {/* Assignee & latest run status */}
-        <Group justify="space-between" align="center" wrap="wrap" gap={6} pl={24} mt={2}>
+        <Group justify="space-between" align="center" wrap="wrap" gap={6} pl={canMoveTasks ? 24 : 0} mt={2}>
           {assignee ? (
             <Badge size="xs" variant="light" color={assignee.isAgent ? 'violet' : 'blue'}>
               {assignee.isAgent ? ` ${assignee.label}` : assignee.label}
@@ -1050,7 +1121,7 @@ function TaskCard({ task, column, columns, assignee, run, attemptCount, starting
         </Group>
 
         {/* Agent action footer */}
-        {task.assigneeAgentId && (
+        {task.assigneeAgentId && (run || canRunAgents) && (
           <>
             <Divider my={2} />
             <Group justify="space-between" align="center" onClick={e => e.stopPropagation()}>
@@ -1075,16 +1146,18 @@ function TaskCard({ task, column, columns, assignee, run, attemptCount, starting
                 )}
               </Group>
 
-              <Button
-                size="compact-xs"
-                variant={run ? 'light' : 'filled'}
-                color={run ? 'blue' : 'teal'}
-                disabled={active}
-                loading={starting}
-                onClick={onRun}
-              >
-                {active ? 'Running…' : run ? '↻ Re-run' : '▶ Run'}
-              </Button>
+              {canRunAgents && (
+                <Button
+                  size="compact-xs"
+                  variant={run ? 'light' : 'filled'}
+                  color={run ? 'blue' : 'teal'}
+                  disabled={active}
+                  loading={starting}
+                  onClick={onRun}
+                >
+                  {active ? 'Running…' : run ? '↻ Re-run' : '▶ Run'}
+                </Button>
+              )}
             </Group>
           </>
         )}

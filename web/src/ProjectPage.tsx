@@ -8,7 +8,7 @@ import Layout from './Layout'
 import Board from './Board'
 import AgentsTab from './AgentsTab'
 import MembersTab from './MembersTab'
-import type { Project } from './types'
+import { hasPerm, type Project } from './types'
 
 export default function ProjectPage() {
   const { id } = useParams() as { id: string }
@@ -78,15 +78,18 @@ export default function ProjectPage() {
           </Group>
         </div>
         <Group gap="xs">
-          <Button variant="default" onClick={openEdit} disabled={!project}>Edit project</Button>
-          <Button
-            color="red"
-            variant="light"
-            onClick={() => { remove.reset(); deleteModal.open() }}
-            disabled={!project}
-          >
-            Delete project
-          </Button>
+          {hasPerm(project, 'EditProject') && (
+            <Button variant="default" onClick={openEdit}>Edit project</Button>
+          )}
+          {project?.isOwner && (
+            <Button
+              color="red"
+              variant="light"
+              onClick={() => { remove.reset(); deleteModal.open() }}
+            >
+              Delete project
+            </Button>
+          )}
         </Group>
       </Group>
 
@@ -94,11 +97,11 @@ export default function ProjectPage() {
         <Tabs.List mb="md">
           <Tabs.Tab value="board">Board</Tabs.Tab>
           <Tabs.Tab value="agents">Agents</Tabs.Tab>
-          <Tabs.Tab value="members">Members</Tabs.Tab>
+          <Tabs.Tab value="members">Members & Roles</Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="board"><Board projectId={id} /></Tabs.Panel>
-        <Tabs.Panel value="agents"><AgentsTab projectId={id} /></Tabs.Panel>
-        <Tabs.Panel value="members"><MembersTab projectId={id} /></Tabs.Panel>
+        <Tabs.Panel value="board"><Board projectId={id} project={project} /></Tabs.Panel>
+        <Tabs.Panel value="agents"><AgentsTab projectId={id} project={project} /></Tabs.Panel>
+        <Tabs.Panel value="members"><MembersTab projectId={id} project={project} /></Tabs.Panel>
       </Tabs>
 
       <Modal opened={editOpen} onClose={editModal.close} title="Edit project">

@@ -27,7 +27,7 @@ public static class AgentEndpoints
             db.Agents.Add(a);
             await db.SaveChangesAsync();
             return Results.Created($"/api/projects/{projectId}/agents/{a.Id}", a);
-        });
+        }).RequirePermission(ProjectPermission.ManageAgents);
 
         g.MapPut("/{id:guid}", async (Guid projectId, Guid id, AgentInput req, AppDb db) =>
         {
@@ -38,13 +38,13 @@ public static class AgentEndpoints
             a.Name = req.Name; a.Model = req.Model; a.SystemPrompt = req.SystemPrompt; a.Temperature = req.Temperature;
             await db.SaveChangesAsync();
             return Results.Ok(a);
-        });
+        }).RequirePermission(ProjectPermission.ManageAgents);
 
         g.MapDelete("/{id:guid}", async (Guid projectId, Guid id, AppDb db) =>
         {
             var n = await db.Agents.Where(x => x.Id == id && x.ProjectId == projectId).ExecuteDeleteAsync();
             return n == 0 ? Results.NotFound() : Results.NoContent();
-        });
+        }).RequirePermission(ProjectPermission.ManageAgents);
 
         // All runs for a specific agent across the project, newest first
         g.MapGet("/{id:guid}/runs", async (Guid projectId, Guid id, AppDb db) =>

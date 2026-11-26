@@ -12,8 +12,6 @@ public static class ColumnEndpoints
 
     static ColumnDto ToDto(BoardColumn c) => new(c.Id, c.Name, c.Color, c.Position, c.IsReviewTarget);
 
-    /// Returns the project's columns ordered by Position, creating the default four if it has none
-    /// (e.g. a project created after the migration). Never returns an empty list.
     public static async Task<List<BoardColumn>> EnsureColumns(AppDb db, Guid projectId)
     {
         var cols = await db.Columns.Where(c => c.ProjectId == projectId)
@@ -26,8 +24,6 @@ public static class ColumnEndpoints
         return cols;
     }
 
-    // Mapped on the project group, exactly like MapTaskEndpoints. Project-membership checks
-    // come from that parent group, same as for tasks.
     public static void MapColumnEndpoints(this IEndpointRouteBuilder proj)
     {
         var g = proj.MapGroup("/columns").WithTags("Columns");
@@ -50,9 +46,8 @@ public static class ColumnEndpoints
             db.Columns.Add(col);
             await db.SaveChangesAsync();
             return Results.Created($"/api/projects/{projectId}/columns/{col.Id}", ToDto(col));
-        });
+        }).RequirePermission(ProjectPermission.ManageColumns);
 
-        // Body: { ids: [...] } = every column of the project, in the new left-to-right order.
         g.MapPut("/reorder", async (Guid projectId, ColumnReorder req, AppDb db) =>
         {
             var cols = await db.Columns.Where(c => c.ProjectId == projectId).ToListAsync();
@@ -65,7 +60,7 @@ public static class ColumnEndpoints
                 cols.First(c => c.Id == ids[i]).Position = i + 1;
             await db.SaveChangesAsync();
             return Results.Ok(cols.OrderBy(c => c.Position).Select(ToDto));
-        });
+        }).RequirePermission(ProjectPermission.ManageColumns);
 
         g.MapPut("/{id:guid}", async (Guid projectId, Guid id, ColumnUpdate req, AppDb db) =>
         {
@@ -79,7 +74,6 @@ public static class ColumnEndpoints
 
             if (req.IsReviewTarget)
             {
-                // only one review column per project
                 await db.Columns
                     .Where(c => c.ProjectId == projectId && c.Id != id && c.IsReviewTarget)
                     .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsReviewTarget, false));
@@ -87,9 +81,8 @@ public static class ColumnEndpoints
             col.Name = name; col.Color = req.Color; col.IsReviewTarget = req.IsReviewTarget;
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(col));
-        });
+        }).RequirePermission(ProjectPermission.ManageColumns);
 
-        // ?moveTo=<columnId> says where this column's tasks go (required if it has any).
         g.MapDelete("/{id:guid}", async (Guid projectId, Guid id, Guid? moveTo, AppDb db) =>
         {
             var col = await db.Columns.FirstOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId);
@@ -111,11 +104,9 @@ public static class ColumnEndpoints
                 foreach (var t in tasks) { t.ColumnId = moveTo.Value; t.Position = ++pos; }
             }
 
-            // If this was the review column, no column is flagged afterwards (finished agent runs
-            // then leave their task where it is) until the user picks a new one.
             db.Columns.Remove(col);
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequirePermission(ProjectPermission.ManageColumns);
     }
 }

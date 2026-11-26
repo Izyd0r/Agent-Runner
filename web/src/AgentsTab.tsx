@@ -9,7 +9,7 @@ import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { api } from './api'
 import RunLogModal from './RunLogModal'
-import { RUN_COLOR, isActive, type Agent, type Run } from './types'
+import { RUN_COLOR, hasPerm, isActive, type Agent, type Project, type Run } from './types'
 
 type AgentRunSummary = Run & { taskTitle: string; logCount: number }
 
@@ -41,10 +41,12 @@ function formatDuration(startIso: string, endIso?: string | null): string {
   return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
 }
 
-export default function AgentsTab({ projectId }: { projectId: string }) {
+export default function AgentsTab({ projectId, project }: { projectId: string; project?: Project }) {
   const qc = useQueryClient()
   const base = `/projects/${projectId}/agents`
   const key = ['agents', projectId]
+  const canManageAgents = hasPerm(project, 'ManageAgents')
+
   const { data: agents = [] } = useQuery({ queryKey: key, queryFn: () => api<Agent[]>(base) })
 
   const {
@@ -54,6 +56,7 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
   } = useQuery({
     queryKey: ['ollama-models', projectId],
     queryFn: () => api<ModelsResponse>(`${base}/models`),
+    enabled: canManageAgents,
     staleTime: 30_000,
   })
 
@@ -77,7 +80,6 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
     },
   })
 
-  // Auto-select the first available model when the list loads if none is chosen yet
   useEffect(() => {
     if (!createForm.values.model && modelData?.models.length) {
       createForm.setFieldValue('model', modelData.models[0].name)
@@ -93,6 +95,7 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
   })
 
   const openEdit = (a: Agent) => {
+    if (!canManageAgents) return
     setEditing(a)
     editForm.setValues({
       name: a.name,
@@ -152,7 +155,6 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
         label: meta ? `${m.name} (${meta})` : m.name,
       }
     })
-    // Keep existing value selectable even if the model was later removed from Ollama
     if (currentValue && !items.some(i => i.value === currentValue)) {
       items.unshift({ value: currentValue, label: `${currentValue} (not found locally)` })
     }
@@ -215,15 +217,17 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
             <Card key={a.id} withBorder>
               <Group justify="space-between" wrap="nowrap">
                 <Text fw={600}>{a.name}</Text>
-                <Menu position="bottom-end" withinPortal>
-                  <Menu.Target>
-                    <Button variant="subtle" color="gray" size="compact-xs" aria-label={`Actions for ${a.name}`}>⋯</Button>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item onClick={() => openEdit(a)}>Edit agent</Menu.Item>
-                    <Menu.Item color="red" onClick={() => remove.mutate(a.id)}>Delete agent</Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
+                {canManageAgents && (
+                  <Menu position="bottom-end" withinPortal>
+                    <Menu.Target>
+                      <Button variant="subtle" color="gray" size="compact-xs" aria-label={`Actions for ${a.name}`}>⋯</Button>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item onClick={() => openEdit(a)}>Edit agent</Menu.Item>
+                      <Menu.Item color="red" onClick={() => remove.mutate(a.id)}>Delete agent</Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
               </Group>
               <Text size="sm" c="dimmed">{a.model} · temp {a.temperature}</Text>
               <Text size="xs" lineClamp={3} mt="xs">{a.systemPrompt}</Text>
@@ -231,45 +235,50 @@ export default function AgentsTab({ projectId }: { projectId: string }) {
                 <Button size="compact-xs" variant="light" onClick={() => setSelectedAgent(a)}>
                   Runs & logs
                 </Button>
-                <Button size="compact-xs" variant="default" onClick={() => openEdit(a)}>
-                  Edit
-                </Button>
+                {canManageAgents && (
+                  <Button size="compact-xs" variant="default" onClick={() => openEdit(a)}>
+                    Edit
+                  </Button>
+                )}
               </Group>
             </Card>
           ))}
           {agents.length === 0 && <Text c="dimmed">No agents yet.</Text>}
         </Stack>
 
-        <Card withBorder>
-          <form onSubmit={createForm.onSubmit(v => create.mutate(v))}>
-            <Stack>
-              <Text fw={600}>New agent</Text>
-              <TextInput label="Name" placeholder="e.g. Backend Engineer" {...createForm.getInputProps('name')} />
-              {renderModelField(createForm)}
-              <Textarea label="System prompt" autosize minRows={4} {...createForm.getInputProps('systemPrompt')} />
-              <NumberInput label="Temperature" min={0} max={2} step={0.1} decimalScale={1} {...createForm.getInputProps('temperature')} />
-              <Button type="submit" loading={create.isPending}>Create agent</Button>
-            </Stack>
-          </form>
-        </Card>
+        {canManageAgents && (
+          <Card withBorder>
+            <form onSubmit={createForm.onSubmit(v => create.mutate(v))}>
+              <Stack>
+                <Text fw={600}>New agent</Text>
+                <TextInput label="Name" placeholder="e.g. Backend Engineer" {...createForm.getInputProps('name')} />
+                {renderModelField(createForm)}
+                <Textarea label="System prompt" autosize minRows={4} {...createForm.getInputProps('systemPrompt')} />
+                <NumberInput label="Temperature" min={0} max={2} step={0.1} decimalScale={1} {...createForm.getInputProps('temperature')} />
+                <Button type="submit" loading={create.isPending}>Create agent</Button>
+              </Stack>
+            </form>
+          </Card>
+        )}
       </Group>
 
-      <Modal opened={editOpened} onClose={closeEdit} title="Edit agent" size="lg">
-        <form onSubmit={editForm.onSubmit(v => update.mutate(v))}>
-          <Stack>
-            <TextInput label="Name" data-autofocus {...editForm.getInputProps('name')} />
-            {renderModelField(editForm, editing?.model)}
-            <Textarea label="System prompt" autosize minRows={5} {...editForm.getInputProps('systemPrompt')} />
-            <NumberInput label="Temperature" min={0} max={2} step={0.1} decimalScale={1} {...editForm.getInputProps('temperature')} />
-            <Group justify="flex-end">
-              <Button variant="default" onClick={closeEdit}>Cancel</Button>
-              <Button type="submit" loading={update.isPending}>Save changes</Button>
-            </Group>
-          </Stack>
-        </form>
-      </Modal>
+      {canManageAgents && (
+        <Modal opened={editOpened} onClose={closeEdit} title="Edit agent" size="lg">
+          <form onSubmit={editForm.onSubmit(v => update.mutate(v))}>
+            <Stack>
+              <TextInput label="Name" data-autofocus {...editForm.getInputProps('name')} />
+              {renderModelField(editForm, editing?.model)}
+              <Textarea label="System prompt" autosize minRows={5} {...editForm.getInputProps('systemPrompt')} />
+              <NumberInput label="Temperature" min={0} max={2} step={0.1} decimalScale={1} {...editForm.getInputProps('temperature')} />
+              <Group justify="flex-end">
+                <Button variant="default" onClick={closeEdit}>Cancel</Button>
+                <Button type="submit" loading={update.isPending}>Save changes</Button>
+              </Group>
+            </Stack>
+          </form>
+        </Modal>
+      )}
 
-      {/* Run history & RunLogModal unchanged below */}
       <Modal
         opened={!!selectedAgent}
         onClose={() => { setSelectedAgent(null); setLogRunId(null) }}

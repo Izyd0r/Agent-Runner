@@ -17,13 +17,11 @@ public static class RunEndpoints
 
             var run = new AgentRun { TaskId = t.Id, AgentId = t.AssigneeAgentId.Value };
             db.Runs.Add(run);
-            // Columns are user-defined now, so starting a run no longer moves the task anywhere.
-            // On success, AgentRunner moves it to the project's review column (if one is flagged).
             await db.SaveChangesAsync();
             await queue.EnqueueAsync(run.Id);
 
             return Results.Accepted($"/api/projects/{projectId}/runs/{run.Id}", run);
-        }).WithTags("Runs");
+        }).RequirePermission(ProjectPermission.RunAgents).WithTags("Runs");
 
         proj.MapGet("/runs", async (Guid projectId, AppDb db) =>
             await db.Runs
@@ -40,7 +38,6 @@ public static class RunEndpoints
             return run is null ? Results.NotFound() : Results.Ok(run);
         }).WithTags("Runs");
 
-        // Polling: GET /runs/{id}/logs?after=0, then repeat with the last log Id you received.
         proj.MapGet("/runs/{runId:guid}/logs", async (Guid projectId, Guid runId, long? after, AppDb db) =>
         {
             var owns = await db.Runs.AnyAsync(r => r.Id == runId &&

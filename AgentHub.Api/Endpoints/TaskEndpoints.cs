@@ -37,7 +37,7 @@ public static class TaskEndpoints
             db.Tasks.Add(t);
             await db.SaveChangesAsync();
             return Results.Created($"/api/projects/{projectId}/tasks/{t.Id}", t);
-        });
+        }).RequirePermission(ProjectPermission.CreateTasks);
 
         g.MapPut("/{id:guid}", async (Guid projectId, Guid id, TaskInput req, AppDb db) =>
         {
@@ -48,7 +48,7 @@ public static class TaskEndpoints
             t.AssigneeUserId = req.AssigneeUserId; t.AssigneeAgentId = req.AssigneeAgentId;
             await db.SaveChangesAsync();
             return Results.Ok(t);
-        });
+        }).RequirePermission(ProjectPermission.EditTasks);
 
         g.MapPatch("/{id:guid}/move", async (Guid projectId, Guid id, MoveTask req, AppDb db) =>
         {
@@ -59,13 +59,13 @@ public static class TaskEndpoints
             t.ColumnId = req.ColumnId; t.Position = req.Position;
             await db.SaveChangesAsync();
             return Results.Ok(t);
-        });
+        }).RequirePermission(ProjectPermission.MoveTasks);
 
         g.MapDelete("/{id:guid}", async (Guid projectId, Guid id, AppDb db) =>
         {
             var n = await db.Tasks.Where(x => x.Id == id && x.ProjectId == projectId).ExecuteDeleteAsync();
             return n == 0 ? Results.NotFound() : Results.NoContent();
-        });
+        }).RequirePermission(ProjectPermission.DeleteTasks);
     }
 
     // Assignee must be a member of this project / an agent of this project

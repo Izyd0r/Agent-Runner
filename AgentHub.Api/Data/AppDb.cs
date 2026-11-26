@@ -10,6 +10,7 @@ public class AppDb(DbContextOptions<AppDb> options) : IdentityDbContext<AppUser>
     public DbSet<BoardColumn> Columns => Set<BoardColumn>();
     public DbSet<AgentRun> Runs => Set<AgentRun>();
     public DbSet<AgentRunLog> RunLogs => Set<AgentRunLog>();
+    public DbSet<ProjectRole> Roles => Set<ProjectRole>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +33,16 @@ public class AppDb(DbContextOptions<AppDb> options) : IdentityDbContext<AppUser>
         b.Entity<AgentRun>().HasOne<Agent>().WithMany().HasForeignKey(r => r.AgentId);
         b.Entity<AgentRunLog>().HasOne<AgentRun>().WithMany().HasForeignKey(l => l.RunId);
         b.Entity<AgentRunLog>().HasIndex(l => new { l.RunId, l.Id });
+
+        b.Entity<ProjectRole>().HasOne<Project>().WithMany(p => p.Roles).HasForeignKey(r => r.ProjectId);
+        b.Entity<ProjectRole>().Property(r => r.Permissions).HasConversion<int>();
+        b.Entity<ProjectRole>().HasIndex(r => new { r.ProjectId, r.Name }).IsUnique();
+
+        b.Entity<ProjectMember>()
+            .HasOne(m => m.Role)
+            .WithMany()
+            .HasForeignKey(m => m.RoleId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)

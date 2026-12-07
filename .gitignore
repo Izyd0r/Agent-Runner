@@ -1,3 +1,15 @@
+# Build output
+bin/
+obj/
+
+# Test output
+TestResults/
+*.trx
+coverage/
+coverage.cobertura.xml
+*.coverage
+*.coveragexml
+
 # OS
 .DS_Store
 Thumbs.db
@@ -11,11 +23,15 @@ Desktop.ini
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/tasks.json
+*.user
+*.suo
 *.swp
 *.swo
 *~
 
 # Secrets / local env (any depth)
+appsettings.*.local.json
+appsettings.Development.local.json
 .env
 .env.*
 !.env.example

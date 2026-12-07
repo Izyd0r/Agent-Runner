@@ -10,13 +10,16 @@ public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "agenthub-tests-" + Guid.NewGuid());
     public FakeEmailSender Emails { get; } = new();
+    public string WorkspacesRoot => Path.Combine(_dir, "workspaces");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(_dir);
+        Directory.CreateDirectory(WorkspacesRoot);
 
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(_dir, "test.db")}");
+        builder.UseSetting("Workspaces:Root", WorkspacesRoot);
 
         builder.ConfigureServices(services =>
         {

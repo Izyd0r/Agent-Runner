@@ -14,8 +14,13 @@ public static class RoleEndpoints
         if (names is null) return mask;
         foreach (var n in names)
         {
-            if (Enum.TryParse<ProjectPermission>(n, ignoreCase: true, out var flag) && flag != ProjectPermission.All)
+            if (Enum.TryParse<ProjectPermission>(n, ignoreCase: true, out var flag)
+                && Enum.IsDefined(flag)
+                && flag != ProjectPermission.All
+                && flag != ProjectPermission.DefaultMember)
+            {
                 mask |= flag;
+            }
         }
         return mask;
     }

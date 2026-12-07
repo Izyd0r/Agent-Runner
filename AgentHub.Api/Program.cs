@@ -93,3 +93,5 @@ app.MapCustomAuthEndpoints();
 app.MapProjectEndpoints(); // also maps tasks + agents under /api/projects/{projectId}
 
 app.Run();
+
+public partial class Program { }

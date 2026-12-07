@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="AgentHub.Api.IntegrationTests/AgentHub.Api.IntegrationTests.csproj" />
+  <Project Path="AgentHub.Api.UnitTests/AgentHub.Api.UnitTests.csproj" />
+  <Project Path="AgentHub.Api/AgentHub.Api.csproj" />
+</Solution>

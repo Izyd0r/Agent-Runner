@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Web;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 public record TokenResponse(string AccessToken, string RefreshToken, long ExpiresIn);
 public record ValidationProblem(string? Title, int? Status, Dictionary<string, string[]>? Errors);
@@ -51,7 +52,7 @@ public static class AuthHelper
     }
 
     public static async Task<HttpClient> CreateAuthenticatedClientAsync(
-        this ApiFactory factory, string? email = null, string password = DefaultPassword)
+            this WebApplicationFactory<Program> factory, string? email = null, string password = DefaultPassword)
     {
         email ??= NewEmail();
         var client = factory.CreateClient();

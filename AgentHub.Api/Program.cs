@@ -47,7 +47,7 @@ builder.Services.AddOpenApi(options =>
         {
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
-            BearerFormat = "JWT"
+            Description = "ASP.NET Identity opaque bearer token"
         };
         return Task.CompletedTask;
     });

@@ -8,7 +8,7 @@ import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { api } from './api'
 import {
-  COLUMN_COLORS, hasPerm, type Member, type Project,
+  COLUMN_COLORS, DEFAULT_MEMBER_PERMISSIONS, hasPerm, type Member, type Project,
   type ProjectPermission, type ProjectRoleDto,
 } from './types'
 
@@ -52,7 +52,6 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
 
   const onError = (e: unknown) => notifications.show({ color: 'red', message: (e as Error).message })
 
-  // --- Invite Member ---
   const inviteForm = useForm({
     initialValues: { email: '', roleId: '' },
     validate: { email: v => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : 'Invalid email') },
@@ -94,7 +93,6 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
     onError,
   })
 
-  // --- Role Modal (Create / Edit) ---
   const [roleModalOpen, setRoleModalOpen] = useState(false)
   const [editingRole, setEditingRole] = useState<ProjectRoleDto | null>(null)
   const [roleName, setRoleName] = useState('')
@@ -107,7 +105,7 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
     setRoleName('')
     setRoleColor('blue')
     setRoleIsDefault(false)
-    setSelectedPerms(['CreateTasks', 'EditTasks', 'MoveTasks', 'RunAgents'])
+    setSelectedPerms([...DEFAULT_MEMBER_PERMISSIONS])
     setRoleModalOpen(true)
   }
 
@@ -162,12 +160,11 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
 
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">
-      {/* Left Column: Project Members */}
       <Stack>
         <Title order={4}>Members ({members.length})</Title>
 
         {canInvite && (
-          <form onSubmit={inviteForm.onSubmit(v => invite.mutate(v))}>
+          <form onSubmit={inviteForm.onSubmit(v => invite.mutate(v))} noValidate>
             <Group align="flex-end" wrap="nowrap">
               <TextInput
                 label="Invite by email"
@@ -205,6 +202,7 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
                     <Select
                       size="xs"
                       w={150}
+                      aria-label={`Role for ${m.email}`}
                       placeholder="No role"
                       data={roleOptions}
                       clearable
@@ -233,7 +231,6 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
         </Stack>
       </Stack>
 
-      {/* Right Column: Custom Roles */}
       <Stack>
         <Group justify="space-between">
           <div>
@@ -292,7 +289,6 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
         </Stack>
       </Stack>
 
-      {/* Create / Edit Role Modal */}
       <Modal
         opened={roleModalOpen}
         onClose={() => setRoleModalOpen(false)}
@@ -311,7 +307,7 @@ export default function MembersTab({ projectId, project }: { projectId: string; 
             />
             <Select
               label="Badge color"
-              data={COLUMN_COLORS}
+              data={[...COLUMN_COLORS]}
               value={roleColor}
               allowDeselect={false}
               onChange={v => v && setRoleColor(v)}

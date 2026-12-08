@@ -9,37 +9,13 @@ import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { api } from './api'
 import RunLogModal from './RunLogModal'
-import { RUN_COLOR, hasPerm, isActive, type Agent, type Project, type Run } from './types'
+import {
+  RUN_COLOR, hasPerm, isActive,
+  type Agent, type ModelsResponse, type Project, type Run,
+} from './types'
+import { buildModelSelectOptions, formatDuration } from './utils/format'
 
 type AgentRunSummary = Run & { taskTitle: string; logCount: number }
-
-interface OllamaModel {
-  name: string
-  sizeBytes: number
-  parameterSize?: string | null
-  quantization?: string | null
-}
-
-interface ModelsResponse {
-  available: boolean
-  error?: string
-  models: OllamaModel[]
-}
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return ''
-  const gb = bytes / (1024 ** 3)
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / (1024 ** 2))} MB`
-}
-
-function formatDuration(startIso: string, endIso?: string | null): string {
-  const start = new Date(startIso).getTime()
-  const end = endIso ? new Date(endIso).getTime() : Date.now()
-  const totalSec = Math.max(0, Math.round((end - start) / 1000))
-  const mins = Math.floor(totalSec / 60)
-  const secs = totalSec % 60
-  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
-}
 
 export default function AgentsTab({ projectId, project }: { projectId: string; project?: Project }) {
   const qc = useQueryClient()
@@ -143,26 +119,19 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
 
   const remove = useMutation({
     mutationFn: (id: string) => api(`${base}/${id}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: key })
+      qc.invalidateQueries({ queryKey: ['tasks', projectId] })
+      qc.invalidateQueries({ queryKey: ['runs', projectId] })
+    },
     onError: e => notifications.show({ color: 'red', message: (e as Error).message }),
   })
 
-  const buildSelectOptions = (currentValue?: string) => {
-    const items = (modelData?.models ?? []).map(m => {
-      const meta = [m.parameterSize, formatBytes(m.sizeBytes)].filter(Boolean).join(' · ')
-      return {
-        value: m.name,
-        label: meta ? `${m.name} (${meta})` : m.name,
-      }
-    })
-    if (currentValue && !items.some(i => i.value === currentValue)) {
-      items.unshift({ value: currentValue, label: `${currentValue} (not found locally)` })
-    }
-    return items
-  }
-
-  const renderModelField = (form: typeof createForm, currentValue?: string) => {
-    const options = buildSelectOptions(currentValue)
+  const renderModelField = (
+    form: { getInputProps: (field: 'model') => ReturnType<typeof createForm.getInputProps> },
+    currentValue?: string,
+  ) => {
+    const options = buildModelSelectOptions(modelData?.models ?? [], currentValue)
     const hasModels = options.length > 0
 
     return (
@@ -176,7 +145,13 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
               </Badge>
             )}
             <Tooltip label="Refresh local models">
-              <ActionIcon size="xs" variant="subtle" onClick={() => refetchModels()} loading={loadingModels}>
+              <ActionIcon
+                size="xs"
+                variant="subtle"
+                aria-label="Refresh local models"
+                onClick={() => refetchModels()}
+                loading={loadingModels}
+              >
                 ↻
               </ActionIcon>
             </Tooltip>
@@ -185,6 +160,7 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
 
         {hasModels ? (
           <Select
+            aria-label="Ollama model"
             placeholder="Pick an installed Ollama model"
             searchable
             data={options}
@@ -193,6 +169,7 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
           />
         ) : (
           <TextInput
+            aria-label="Ollama model"
             placeholder="e.g. gpt-oss:20b"
             description={
               modelData?.available
@@ -248,7 +225,7 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
 
         {canManageAgents && (
           <Card withBorder>
-            <form onSubmit={createForm.onSubmit(v => create.mutate(v))}>
+            <form onSubmit={createForm.onSubmit(v => create.mutate(v))} noValidate>
               <Stack>
                 <Text fw={600}>New agent</Text>
                 <TextInput label="Name" placeholder="e.g. Backend Engineer" {...createForm.getInputProps('name')} />
@@ -264,7 +241,7 @@ export default function AgentsTab({ projectId, project }: { projectId: string; p
 
       {canManageAgents && (
         <Modal opened={editOpened} onClose={closeEdit} title="Edit agent" size="lg">
-          <form onSubmit={editForm.onSubmit(v => update.mutate(v))}>
+          <form onSubmit={editForm.onSubmit(v => update.mutate(v))} noValidate>
             <Stack>
               <TextInput label="Name" data-autofocus {...editForm.getInputProps('name')} />
               {renderModelField(editForm, editing?.model)}

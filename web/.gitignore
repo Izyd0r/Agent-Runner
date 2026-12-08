@@ -1,20 +1,38 @@
-# Created by https://www.toptal.com/developers/gitignore/api/react
-# Edit at https://www.toptal.com/developers/gitignore?templates=react
+# Dependencies
+node_modules/
 
-### react ###
-.DS_*
+# Build output
+build/
+dist/
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/
+
+# Environment
+.env*
+!.env.example
+
+# Logs
 *.log
-logs
-**/*.backup.*
-**/*.back.*
 
-node_modules
-bower_components
+# OS files and Windows "downloaded from the internet" markers
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
 
-*.sublime*
+# TypeScript / Vite caches
+*.tsbuildinfo
+.vite/
+vite.config.*.timestamp-*
 
-psd
-thumb
-sketch
-
-# End of https://www.toptal.com/developers/gitignore/api/react
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json

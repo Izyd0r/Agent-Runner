@@ -3,19 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ActionIcon, Badge, Button, Code, CopyButton, Divider, Group, Loader, Modal, Paper, ScrollArea, Select, SimpleGrid, Stack, Text, Tooltip } from '@mantine/core'
 import { api } from './api'
 import { RUN_COLOR, isActive, type Agent, type Run, type RunLog } from './types'
+import { formatDuration, parseRunTelemetry } from './utils/format'
 
 const KIND_COLOR: Record<string, string> = {
   info: 'gray', tool_call: 'blue', tool_result: 'teal', message: 'green', error: 'red',
-}
-
-function formatDuration(startIso?: string, endIso?: string | null, nowMs = Date.now()): string {
-  if (!startIso) return '—'
-  const start = new Date(startIso).getTime()
-  const end = endIso ? new Date(endIso).getTime() : nowMs
-  const totalSec = Math.max(0, Math.round((end - start) / 1000))
-  const mins = Math.floor(totalSec / 60)
-  const secs = totalSec % 60
-  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
 }
 
 export default function RunLogModal({ projectId, runId, taskRuns, agents, onSelectRun, onClose }: {
@@ -65,22 +56,7 @@ export default function RunLogModal({ projectId, runId, taskRuns, agents, onSele
     viewport.current?.scrollTo({ top: viewport.current.scrollHeight })
   }, [logs.length])
 
-  const telemetry = useMemo(() => {
-    let steps = 0
-    let promptTokens = 0
-    let generatedTokens = 0
-    let toolCalls = 0
-    for (const l of logs) {
-      if (l.kind === 'tool_call') toolCalls++
-      const m = l.message.match(/^step (\d+): ~(\d+)\/\d+ prompt tokens, (\d+) generated/)
-      if (m) {
-        steps = Math.max(steps, Number(m[1]))
-        promptTokens += Number(m[2])
-        generatedTokens += Number(m[3])
-      }
-    }
-    return { steps, promptTokens, generatedTokens, toolCalls }
-  }, [logs])
+  const telemetry = useMemo(() => parseRunTelemetry(logs), [logs])
 
   const agent = agents.find(a => a.id === run?.agentId)
 
@@ -109,6 +85,7 @@ export default function RunLogModal({ projectId, runId, taskRuns, agents, onSele
             <Select
               size="xs"
               w={260}
+              aria-label="Select run attempt"
               data={attemptOptions}
               value={runId}
               onChange={v => v && onSelectRun(v)}
@@ -159,7 +136,13 @@ export default function RunLogModal({ projectId, runId, taskRuns, agents, onSele
                       <CopyButton value={run.branch}>
                         {({ copied, copy }) => (
                           <Tooltip label={copied ? 'Copied' : 'Copy branch'}>
-                            <ActionIcon size="xs" variant="subtle" color={copied ? 'teal' : 'gray'} onClick={copy}>
+                            <ActionIcon
+                              size="xs"
+                              variant="subtle"
+                              aria-label={copied ? 'Copied branch' : 'Copy branch'}
+                              color={copied ? 'teal' : 'gray'}
+                              onClick={copy}
+                            >
                               {copied ? '✓' : '⧉'}
                             </ActionIcon>
                           </Tooltip>
@@ -212,7 +195,7 @@ export default function RunLogModal({ projectId, runId, taskRuns, agents, onSele
           )}
         </Group>
 
-        <ScrollArea h={420} viewportRef={viewport}>
+        <ScrollArea h={420} viewportRef={viewport} data-testid="run-log-scroll">
           <Stack gap={6}>
             {logs.length === 0 && <Text c="dimmed" size="sm">Waiting for output…</Text>}
             {logs.map(l => (

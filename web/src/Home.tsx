@@ -114,7 +114,7 @@ export default function Home() {
       {projects.length === 0 && <Text c="dimmed">No projects yet.</Text>}
 
       <Modal opened={opened} onClose={closeForm} title={editing ? 'Edit project' : 'New project'}>
-        <form onSubmit={form.onSubmit(v => save.mutate(v))}>
+        <form onSubmit={form.onSubmit(v => save.mutate(v))} noValidate>
           <Stack>
             <TextInput label="Name" data-autofocus {...form.getInputProps('name')} />
             <Textarea label="Description" autosize minRows={2} {...form.getInputProps('description')} />

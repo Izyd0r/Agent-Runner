@@ -8,15 +8,9 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { api, getExpiresAt, logout, refreshSession } from './api'
 import AccountModal, { type Me } from './AccountModal'
+import { formatRemaining } from './utils/format'
 
 const ONE_HOUR_MS = 60 * 60 * 1000
-
-function formatRemaining(ms: number): string {
-  const totalSec = Math.max(0, Math.ceil(ms / 1000))
-  const mins = Math.floor(totalSec / 60)
-  const secs = totalSec % 60
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const nav = useNavigate()
@@ -80,8 +74,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <AppShell header={{ height: 56 }} padding="md">
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
-          <Title order={4} component={Link} to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-            AgentHub
+          <Title order={4}>
+            <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
+              AgentHub
+            </Link>
           </Title>
 
           <Group gap="sm">
@@ -90,6 +86,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Badge
                   size="sm"
                   radius="sm"
+                  data-testid="session-timer"
+                  data-severity={isCritical ? 'critical' : isWarning ? 'warning' : 'normal'}
                   variant={isWarning ? 'light' : 'default'}
                   color={isCritical ? 'red' : isWarning ? 'yellow' : 'gray'}
                   style={{ fontVariantNumeric: 'tabular-nums', cursor: 'pointer', fontWeight: 500 }}
@@ -108,6 +106,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <UnstyledButton
                     px={8}
                     py={4}
+                    aria-label="Account menu"
                     style={{
                       borderRadius: 'var(--mantine-radius-sm)',
                     }}

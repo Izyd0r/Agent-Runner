@@ -134,7 +134,7 @@ export default function AccountModal({
         </Tabs.List>
 
         <Tabs.Panel value="profile">
-          <form onSubmit={profileForm.onSubmit(v => updateProfile.mutate(v))}>
+          <form onSubmit={profileForm.onSubmit(v => updateProfile.mutate(v))} noValidate>
             <Stack gap="sm">
               <TextInput label="Display name" required {...profileForm.getInputProps('displayName')} />
               <TextInput label="GitHub username" placeholder="janedoe" {...profileForm.getInputProps('gitHubUsername')} />
@@ -147,7 +147,7 @@ export default function AccountModal({
         </Tabs.Panel>
 
         <Tabs.Panel value="email">
-          <form onSubmit={emailForm.onSubmit(v => changeEmail.mutate(v))}>
+          <form onSubmit={emailForm.onSubmit(v => changeEmail.mutate(v))} noValidate>
             <Stack gap="sm">
               <Text size="xs" c="dimmed">
                 Your email is also used to log in and receive project invites.
@@ -166,7 +166,7 @@ export default function AccountModal({
         </Tabs.Panel>
 
         <Tabs.Panel value="password">
-          <form onSubmit={passwordForm.onSubmit(v => changePassword.mutate(v))}>
+          <form onSubmit={passwordForm.onSubmit(v => changePassword.mutate(v))} noValidate>
             <Stack gap="sm">
               <PasswordInput label="Current password" required {...passwordForm.getInputProps('currentPassword')} />
               <PasswordInput label="New password" required {...passwordForm.getInputProps('newPassword')} />

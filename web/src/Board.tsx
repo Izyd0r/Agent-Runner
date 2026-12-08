@@ -16,26 +16,13 @@ import {
   COLUMN_COLORS, RUN_COLOR, hasPerm, isActive,
   type Agent, type BoardColumn, type Member, type Project, type Run, type Task,
 } from './types'
+import { formatDuration, parseAssignee } from './utils/format'
 
 type AssigneeGroups = { group: string; items: { value: string; label: string }[] }[]
 type NewTask = { title: string; description: string | null; assignee: string }
 
-const parseAssignee = (v: string) => ({
-  assigneeUserId: v.startsWith('u:') ? v.slice(2) : null,
-  assigneeAgentId: v.startsWith('a:') ? v.slice(2) : null,
-})
-
 const columnStrategy: SortingStrategy = args =>
   args.activeIndex === -1 ? null : horizontalListSortingStrategy(args)
-
-function formatDuration(startIso: string, endIso?: string | null): string {
-  const start = new Date(startIso).getTime()
-  const end = endIso ? new Date(endIso).getTime() : Date.now()
-  const totalSec = Math.max(0, Math.round((end - start) / 1000))
-  const mins = Math.floor(totalSec / 60)
-  const secs = totalSec % 60
-  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
-}
 
 export default function Board({ projectId, project }: { projectId: string; project?: Project }) {
   const qc = useQueryClient()
@@ -45,7 +32,6 @@ export default function Board({ projectId, project }: { projectId: string; proje
   const [logRunId, setLogRunId] = useState<string | null>(null)
   const [editingColumn, setEditingColumn] = useState<BoardColumn | null>(null)
 
-  // Inline editing state inside the Task Drawer
   const [editingField, setEditingField] = useState<'title' | 'description' | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const [draftDesc, setDraftDesc] = useState('')
@@ -105,8 +91,7 @@ export default function Board({ projectId, project }: { projectId: string; proje
           title: v.title.trim(),
           description: v.description.trim() || null,
           columnId: v.columnId || null,
-          assigneeUserId: v.assignee.startsWith('u:') ? v.assignee.slice(2) : null,
-          assigneeAgentId: v.assignee.startsWith('a:') ? v.assignee.slice(2) : null,
+          ...parseAssignee(v.assignee),
         }),
       }),
     onSuccess: () => {
@@ -158,6 +143,7 @@ export default function Board({ projectId, project }: { projectId: string; proje
     onSuccess: (_, id) => {
       if (detailTaskId === id) setDetailTaskId(null)
       qc.invalidateQueries({ queryKey: key })
+      qc.invalidateQueries({ queryKey: runsKey })
     },
     onError,
   })
@@ -325,13 +311,11 @@ export default function Board({ projectId, project }: { projectId: string; proje
 
   const changeAssignee = (t: Task, val: string | null) => {
     if (!canEditTasks) return
-    const v = val ?? ''
     updateTask.mutate({
       id: t.id,
       title: t.title,
       description: t.description ?? null,
-      assigneeUserId: v.startsWith('u:') ? v.slice(2) : null,
-      assigneeAgentId: v.startsWith('a:') ? v.slice(2) : null,
+      ...parseAssignee(val ?? ''),
     })
   }
 
@@ -428,7 +412,6 @@ export default function Board({ projectId, project }: { projectId: string; proje
         </SortableContext>
       </DndContext>
 
-      {/* Task Detail Drawer */}
       <Drawer
         opened={!!detailTask}
         onClose={() => { setDetailTaskId(null); setEditingField(null) }}
@@ -443,16 +426,21 @@ export default function Board({ projectId, project }: { projectId: string; proje
               <Text size="xs" c="dimmed" ff="monospace">
                 #{detailTask.id.slice(0, 8)}
               </Text>
+              {detailTask.createdAt && (
+                <Text size="xs" c="dimmed">
+                  · Created {new Date(detailTask.createdAt).toLocaleDateString()}
+                </Text>
+              )}
             </Group>
           )
         }
       >
         {detailTask && (
           <Stack gap="md">
-            {/* Title */}
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               {editingField === 'title' && canEditTasks ? (
                 <TextInput
+                  aria-label="Edit task title"
                   value={draftTitle}
                   onChange={e => setDraftTitle(e.currentTarget.value)}
                   onBlur={() => commitTitle(detailTask)}
@@ -490,7 +478,6 @@ export default function Board({ projectId, project }: { projectId: string; proje
               )}
             </Group>
 
-            {/* Column & Assignee Pickers */}
             <SimpleGrid cols={2}>
               <Select
                 label="Column"
@@ -519,7 +506,6 @@ export default function Board({ projectId, project }: { projectId: string; proje
               />
             </SimpleGrid>
 
-            {/* Agent Prompt / Description */}
             <div>
               <Group justify="space-between" mb={4}>
                 <Text size="xs" fw={600} c="dimmed">
@@ -535,6 +521,7 @@ export default function Board({ projectId, project }: { projectId: string; proje
               {editingField === 'description' && canEditTasks ? (
                 <Stack gap={6}>
                   <Textarea
+                    aria-label="Edit task description"
                     value={draftDesc}
                     onChange={e => setDraftDesc(e.currentTarget.value)}
                     onKeyDown={e => {
@@ -656,9 +643,8 @@ export default function Board({ projectId, project }: { projectId: string; proje
         )}
       </Drawer>
 
-      {/* Create Task Modal */}
       <Modal opened={createOpened} onClose={closeCreate} title="New task" size="md">
-        <form onSubmit={createForm.onSubmit(v => create.mutate(v))}>
+        <form onSubmit={createForm.onSubmit(v => create.mutate(v))} noValidate>
           <Stack>
             <TextInput label="Title" placeholder="e.g. Add password reset endpoint" data-autofocus {...createForm.getInputProps('title')} />
             <Textarea
@@ -704,7 +690,7 @@ export default function Board({ projectId, project }: { projectId: string; proje
             />
             <Select
               label="Color"
-              data={COLUMN_COLORS}
+              data={[...COLUMN_COLORS]}
               value={editingColumn.color}
               allowDeselect={false}
               onChange={v => v && setEditingColumn({ ...editingColumn, color: v })}
@@ -767,6 +753,8 @@ function ColumnView({
   return (
     <Paper
       ref={setNodeRef}
+      data-testid={`column-${column.id}`}
+      data-column-name={column.name}
       withBorder
       p="sm"
       mih={420}
@@ -935,6 +923,7 @@ function AddTask({ onAdd, assigneeData, defaultAssignee }: {
       />
       <Select
         size="xs"
+        aria-label="Quick add assignee"
         data={assigneeData}
         clearable
         placeholder="Unassigned"
@@ -1022,6 +1011,7 @@ function TaskCard({
   return (
     <Paper
       ref={setNodeRef}
+      data-testid={`task-card-${task.id}`}
       withBorder
       p="sm"
       radius="sm"
@@ -1036,7 +1026,6 @@ function TaskCard({
       }}
     >
       <Stack gap={6}>
-        {/* Header: Dedicated Drag Handle + Title + Overflow Menu */}
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap={6}>
           <Group gap={6} wrap="nowrap" align="flex-start" style={{ flex: 1, minWidth: 0 }}>
             {canMoveTasks && (
@@ -1089,14 +1078,12 @@ function TaskCard({
           )}
         </Group>
 
-        {/* Prompt preview */}
         {task.description && (
           <Text size="xs" c="dimmed" lineClamp={2} pl={canMoveTasks ? 24 : 0}>
             {task.description}
           </Text>
         )}
 
-        {/* Assignee & latest run status */}
         <Group justify="space-between" align="center" wrap="wrap" gap={6} pl={canMoveTasks ? 24 : 0} mt={2}>
           {assignee ? (
             <Badge size="xs" variant="light" color={assignee.isAgent ? 'violet' : 'blue'}>
@@ -1120,7 +1107,6 @@ function TaskCard({
           )}
         </Group>
 
-        {/* Agent action footer */}
         {task.assigneeAgentId && (run || canRunAgents) && (
           <>
             <Divider my={2} />

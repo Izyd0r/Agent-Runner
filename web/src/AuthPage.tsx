@@ -134,7 +134,7 @@ export default function AuthPage() {
   return (
     <Center mih="100vh" py="xl">
       <Paper w={400} p="xl" withBorder>
-        <form onSubmit={form.onSubmit(submit)}>
+        <form onSubmit={form.onSubmit(submit)} noValidate>
           <Stack>
             <Title order={2}>{titleMap[mode]}</Title>
 

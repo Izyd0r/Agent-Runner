@@ -1,0 +1,11 @@
+services:
+  api:
+    build:
+      target: build
+    command: dotnet watch run --project AgentHub.Api --urls http://+:8080
+    volumes:
+      - ./AgentHub.Api:/src/AgentHub.Api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "5000:8080"

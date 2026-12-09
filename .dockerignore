@@ -3,5 +3,8 @@
 **/node_modules
 .git
 .vscode
-*.IntegrationTests
-*.UnitTests
+AgentHub.Api/App_Data
+web/dist
+web/coverage
+web/test-results
+web/playwright-report

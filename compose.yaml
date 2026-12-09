@@ -5,12 +5,75 @@ services:
       dockerfile: AgentHub.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Data Source=/app/App_Data/app.db
+      Workspaces__Root: /workspaces
+      Ollama__BaseUrl: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      Smtp__Host: ${SMTP_HOST:-mailpit}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__From: ${SMTP_FROM:-noreply@agenthub.local}
+      FrontendUrl: ${FRONTEND_URL:-http://localhost:8080}
+    volumes:
+      - api_data:/app/App_Data
+      - api_workspaces:/workspaces
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      ollama:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8080/" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_USE_MOCK_API: "false"
     ports:
       - "8080:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    restart: unless-stopped
+
+  # Optional on-demand test containers (excluded from normal `docker compose up`)
+  api-tests:
+    profiles: [ "tests" ]
+    build:
+      context: .
+      dockerfile: AgentHub.Api/Dockerfile
+      target: test
+
+  web-tests:
+    profiles: [ "tests" ]
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: test
+
+volumes:
+  api_data:
+  api_workspaces:
+  ollama_data:

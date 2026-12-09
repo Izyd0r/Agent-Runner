@@ -1,0 +1,22 @@
+# Optional development override with hot reload and Scalar API docs (/scalar):
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  api:
+    build:
+      target: build
+    command: dotnet watch run --project AgentHub.Api --urls http://+:8080
+    volumes:
+      - ./AgentHub.Api:/src/AgentHub.Api
+      - api_data:/src/AgentHub.Api/App_Data
+      - api_workspaces:/workspaces
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Data Source=/src/AgentHub.Api/App_Data/app.db
+      Workspaces__Root: /workspaces
+      Ollama__BaseUrl: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      Smtp__Host: ${SMTP_HOST:-mailpit}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__From: ${SMTP_FROM:-noreply@agenthub.local}
+      FrontendUrl: ${FRONTEND_URL:-http://localhost:8080}
+    ports:
+      - "5000:8080"

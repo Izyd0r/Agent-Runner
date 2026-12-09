@@ -6,6 +6,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
+/// <summary>
+/// Fabryka aplikacji testowej (<see cref="WebApplicationFactory{TEntryPoint}"/>) używana przez wszystkie testy integracyjne API.
+/// Tworzy izolowany katalog tymczasowy z własną bazą SQLite, kluczami Data Protection oraz zaślepką <see cref="FakeEmailSender"/>,
+/// a także wyłącza zadania w tle (<see cref="IHostedService"/>), aby testy HTTP były deterministyczne i niezależne od siebie.
+/// </summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "agenthub-tests-" + Guid.NewGuid());

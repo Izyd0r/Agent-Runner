@@ -12,7 +12,15 @@ import {
   setSession,
 } from './api'
 
+/**
+ * Testy jednostkowe klienta HTTP i zarządzania sesją (api.ts).
+ * Co testują: zapis/czyszczenie tokenów i zdarzenie auth-changed, dołączanie nagłówka Bearer,
+ * automatyczne wylogowanie przy HTTP 401, parsowanie błędów ProblemDetails/tekstowych, obsługę 204 No Content
+ * oraz ograniczanie częstotliwości odświeżania sesji (throttling).
+ * Po co są: api.ts jest wspólną warstwą komunikacji całej aplikacji — błędy tutaj psują uwierzytelnianie i obsługę błędów.
+ */
 describe('api client', () => {
+  // Sprawdza zapis tokena i czasu wygaśnięcia przy logowaniu oraz powiadomienie subskrybentów zdarzeniem auth-changed.
   it('stores token, emits auth-changed on login, and clears on logout', async () => {
     const listener = vi.fn()
     window.addEventListener('auth-changed', listener)
@@ -30,6 +38,7 @@ describe('api client', () => {
     window.removeEventListener('auth-changed', listener)
   })
 
+  // Sprawdza automatyczne dodawanie nagłówka Authorization: Bearer <token> do żądań chronionych.
   it('attaches Authorization Bearer header when token is set', async () => {
     let seenAuth: string | null = null
     server.use(
@@ -45,6 +54,7 @@ describe('api client', () => {
     expect(seenAuth).toBe('Bearer secret-jwt')
   })
 
+  // Sprawdza automatyczne wylogowanie po odpowiedzi 401 z endpointu innego niż /auth/*.
   it('logs out automatically on 401 from protected endpoints', async () => {
     server.use(
       http.get('/api/projects', () => new HttpResponse('Token expired', { status: 401 })),
@@ -55,6 +65,7 @@ describe('api client', () => {
     expect(getToken()).toBeNull()
   })
 
+  // Sprawdza wydobywanie czytelnego komunikatu błędu zarówno z JSON ProblemDetails, jak i zwykłego tekstu.
   it('parses ProblemDetails JSON titles and plain text errors', async () => {
     server.use(
       http.get('/api/problem', () => HttpResponse.json({ detail: 'Git sync failed' }, { status: 502 })),
@@ -71,6 +82,7 @@ describe('api client', () => {
     expect(result).toBeUndefined()
   })
 
+  // Sprawdza mechanizm throttlingu refreshSession, który zapobiega zalewaniu backendu przy każdym kliknięciu.
   it('throttles refreshSession calls based on minIntervalMs', async () => {
     let calls = 0
     server.use(

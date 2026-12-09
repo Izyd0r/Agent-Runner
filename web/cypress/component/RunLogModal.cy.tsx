@@ -1,3 +1,13 @@
+/**
+ * Plik testów komponentowych Cypress: Modal podglądu logów uruchomienia agenta (RunLogModal).
+ *
+ * Co testuje:
+ * - Wyświetlanie metadanych uruchomienia, zliczeń tokenów i wpisów logu w przewijalnym oknie przeglądarki.
+ * - Kopiowanie nazwy gałęzi Git oraz sformatowanej treści wszystkich logów przez navigator.clipboard i komponent Mantine CopyButton.
+ *
+ * Po co jest:
+ * Weryfikuje współpracę komponentu z przeglądarkowym API schowka (Clipboard API) oraz poprawność stanów przycisku kopiowania po akcji użytkownika.
+ */
 import RunLogModal from '../../src/RunLogModal'
 import type { Agent, Run, RunLog } from '../../src/types'
 
@@ -43,6 +53,7 @@ describe('RunLogModal Component (Scroll & Clipboard)', () => {
     cy.intercept('GET', `/api/projects/${PROJECT_ID}/runs/${RUN_ID}/logs*`, logs).as('getLogs')
   })
 
+  // Test weryfikuje kopiowanie nazwy brancha i pełnej listy logów do schowka systemowego (zaślepionego przez cy.stub) oraz zmianę etykiety przycisku.
   it('copies branch name and all formatted logs using Mantine CopyButton', () => {
     cy.window().then(win => {
       cy.stub(win.navigator.clipboard, 'writeText').resolves().as('clipboardWrite')

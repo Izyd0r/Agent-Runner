@@ -5,10 +5,18 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Projects;
 
+/// <summary>
+/// Testy integracyjne cyklu życia projektów (/api/projects/*).
+/// Cel: weryfikacja tworzenia projektu (właściciel + domyślna rola), izolacji listy projektów między użytkownikami,
+/// cyklu życia szyfrowanego tokena GitHub PAT (zachowanie lub wyczyszczenie), blokady usuwania przez nie-właściciela (403)
+/// oraz synchronizacji repozytorium GitHub (/sync) z lokalnym bare-repo przez GIT_CONFIG_*.
+/// </summary>
 public class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     // ---------- Create & List ----------
 
+    // Co testuje: utworzenie projektu (201), przypisanie twórcy jako Owner oraz ustawienie flagi HasGitHubToken bez wycieku samego PAT.
+    // Po co: weryfikuje bezpieczne przechowywanie sekretu GitHub PAT po stronie serwera.
     [Fact]
     public async Task Create_project_returns_201_and_sets_owner_and_default_role()
     {
@@ -70,6 +78,8 @@ public class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
         list.ShouldNotContain(p => p.Id == otherUserProjectId);
     }
 
+    // Co testuje: brak dostępu do szczegółów projektu dla użytkownika spoza listy członków (403/404).
+    // Po co: weryfikuje działanie filtru MemberFilter chroniącego prywatne projekty i repozytoria.
     [Fact]
     public async Task Non_member_cannot_access_project()
     {
@@ -84,6 +94,8 @@ public class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Update & Token Lifecycle ----------
 
+    // Co testuje: zachowanie zaszyfrowanego tokena PAT przy edycji innych pól oraz jego usunięcie przy clearGitHubToken=true.
+    // Po co: użytkownik nie musi wpisywać tokena przy każdej edycji opisu, ale może go jawnie odwołać.
     [Fact]
     public async Task Update_project_preserves_existing_token_unless_replaced_or_cleared()
     {
@@ -147,6 +159,8 @@ public class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Delete ----------
 
+    // Co testuje: wyłączność właściciela (IsOwner) na usuwanie projektu — nawet rola z pełnymi uprawnieniami dostaje 403.
+    // Po co: chroni projekt przed przypadkowym lub złośliwym usunięciem przez innego członka zespołu.
     [Fact]
     public async Task Non_owner_member_cannot_delete_project_even_with_all_permissions()
     {
@@ -193,6 +207,8 @@ public class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // Co testuje: klonowanie repozytorium przez POST /sync i odczyt domyślnej gałęzi oraz SHA commita (z przekierowaniem na lokalny bare-repo).
+    // Po co: potwierdza pełną integrację endpointu /sync z WorkspaceService i narzędziem git w odizolowanym środowisku.
     [Fact]
     public async Task Sync_clones_and_returns_default_branch_and_commit_sha()
     {

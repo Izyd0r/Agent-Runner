@@ -8,6 +8,13 @@ import {
   parseRunTelemetry,
 } from './format'
 
+/**
+ * Testy jednostkowe czystych funkcji formatujących i parsujących (utils/format.ts).
+ * Co testują: odliczanie pozostałego czasu sesji (formatRemaining), czas trwania runów (formatDuration),
+ * formatowanie rozmiaru modeli (formatBytes), parsowanie przypisania u:/a: (parseAssignee),
+ * agregację telemetrii z logów AgentRunnera (parseRunTelemetry) oraz budowanie opcji wyboru modelu Ollama.
+ * Po co są: weryfikują poprawność obliczeń, przypadków brzegowych (np. ujemny czas, brak modelu lokalnie) i logiki UI.
+ */
 describe('formatRemaining', () => {
   it('pads single-digit minutes and seconds', () => {
     expect(formatRemaining(65_000)).toBe('01:05')
@@ -29,6 +36,7 @@ describe('formatRemaining', () => {
   })
 })
 
+// Testy formatowania czasu trwania uruchomienia agenta w sekundach oraz minutach i sekundach.
 describe('formatDuration', () => {
   it('returns an em dash when startIso is missing', () => {
     expect(formatDuration(undefined)).toBe('—')
@@ -59,6 +67,7 @@ describe('formatDuration', () => {
   })
 })
 
+// Testy konwersji rozmiaru modeli LLM z bajtów na czytelne jednostki MB / GB.
 describe('formatBytes', () => {
   it('returns empty string for zero or negative bytes', () => {
     expect(formatBytes(0)).toBe('')
@@ -75,6 +84,7 @@ describe('formatBytes', () => {
   })
 })
 
+// Testy rozdzielania prefiksów przypisania zadania: 'a:<agentId>' vs 'u:<userId>' (wykluczających się wzajemnie).
 describe('parseAssignee', () => {
   it('parses agent prefix exclusively', () => {
     expect(parseAssignee('a:agent-123')).toEqual({
@@ -97,6 +107,7 @@ describe('parseAssignee', () => {
   })
 })
 
+// Testy parsera telemetrii z logów AgentRunnera (liczba kroków, suma tokenów prompt/generated, wywołania narzędzi).
 describe('parseRunTelemetry', () => {
   it('accumulates max step, total prompt/generated tokens, and tool call count', () => {
     const telemetry = parseRunTelemetry([
@@ -133,6 +144,7 @@ describe('parseRunTelemetry', () => {
   })
 })
 
+// Testy budowania listy opcji Select dla modeli Ollama wraz z oznaczeniem modelu brakującego lokalnie.
 describe('buildModelSelectOptions', () => {
   it('formats parameter size and byte size metadata', () => {
     const opts = buildModelSelectOptions([

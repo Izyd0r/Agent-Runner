@@ -2,10 +2,17 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe metod pomocniczych RBAC (<see cref="RoleEndpoints.ParsePermissions"/> i <see cref="RoleEndpoints.ToPermissionList"/>).
+/// Cel: weryfikacja konwersji między listą nazw uprawnień a maską bitową <see cref="ProjectPermission"/>,
+/// ochrony przed eskalacją uprawnień (ignorowanie wartości "All") oraz odporności na nieznane i puste wpisy.
+/// </summary>
 public sealed class RolePermissionHelpersTests
 {
     // ---------- ParsePermissions ----------
 
+    // Co testuje: parsowanie nazw uprawnień niezależnie od wielkości liter i łączenie ich operacją bitową OR.
+    // Po co: zapewnia elastyczną deserializację uprawnień przesyłanych z frontendu do flagi ProjectPermission.
     [Fact]
     public void ParsePermissions_parses_valid_flags_case_insensitively_and_combines_bitmask()
     {
@@ -23,6 +30,8 @@ public sealed class RolePermissionHelpersTests
             ProjectPermission.DeleteTasks);
     }
 
+    // Co testuje: jawne ignorowanie nazwy "All" podczas parsowania uprawnień roli.
+    // Po co: blokuje próbę eskalacji uprawnień (nadania sobie pełnych praw właściciela przez żądanie HTTP).
     [Theory]
     [InlineData("All")]
     [InlineData("all")]
@@ -37,6 +46,8 @@ public sealed class RolePermissionHelpersTests
         mixed.HasFlag(ProjectPermission.ManageRoles).ShouldBeFalse();
     }
 
+    // Co testuje: bezpieczne ignorowanie nulli, pustych napisów i nieznanych nazw uprawnień.
+    // Po co: chroni endpointy ról przed błędami przy przestarzałych lub błędnych nazwach uprawnień.
     [Fact]
     public void ParsePermissions_handles_null_empty_whitespace_and_unknown_values_gracefully()
     {
@@ -67,6 +78,8 @@ public sealed class RolePermissionHelpersTests
         list.ShouldBeEmpty();
     }
 
+    // Co testuje: wykluczanie meta-flag (None, All, DefaultMember) z listy zwracanej przez ToPermissionList.
+    // Po co: frontend wyświetla tylko pojedyncze, przypisywalne uprawnienia w formularzu ról.
     [Fact]
     public void ToPermissionList_excludes_meta_flags_None_All_and_DefaultMember()
     {
@@ -82,6 +95,8 @@ public sealed class RolePermissionHelpersTests
         defaultMemberList.ShouldNotContain(nameof(ProjectPermission.DefaultMember));
     }
 
+    // Co testuje: bezstratną konwersję dwukierunkową (round-trip) maska -> lista nazw -> maska.
+    // Po co: gwarantuje spójność między bazą danych (int) a kontraktem JSON API i testami na frontendzie.
     [Fact]
     public void ToPermissionList_and_ParsePermissions_round_trip_cleanly()
     {

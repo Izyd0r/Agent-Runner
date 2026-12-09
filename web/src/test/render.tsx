@@ -1,3 +1,9 @@
+/**
+ * Pomocniczy moduł renderowania komponentów React w testach Vitest + Testing Library.
+ * Co robi: otacza testowane komponenty wszystkimi wymaganymi dostawcami kontekstu
+ * (MantineProvider, Notifications, QueryClientProvider, MemoryRouter) oraz udostępnia
+ * funkcję `seedAuthSession()` do inicjalizacji sesji testowej.
+ */
 import React from 'react'
 import { render, type RenderOptions } from '@testing-library/react'
 import { MantineProvider, createTheme } from '@mantine/core'

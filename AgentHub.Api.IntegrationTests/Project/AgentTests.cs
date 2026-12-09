@@ -8,6 +8,11 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Agents;
 
+/// <summary>
+/// Testy integracyjne endpointów zarządzania agentami AI (/api/projects/{projectId}/agents/*).
+/// Cel: sprawdzenie operacji CRUD na agentach, izolacji między projektami, historii uruchomień z liczbą logów,
+/// pobierania listy modeli z Ollamy (oraz fallbacku gdy Ollama jest niedostępna) i egzekwowania uprawnienia ManageAgents (403).
+/// </summary>
 public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private record AgentDto(
@@ -40,6 +45,8 @@ public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- POST & GET /agents ----------
 
+    // Co testuje: tworzenie agenta (201 Created + Location) oraz izolację listy agentów między projektami.
+    // Po co: zapewnia, że konfiguracja agentów z jednego projektu nigdy nie wycieka do innego.
     [Fact]
     public async Task Create_and_list_agents_returns_201_and_isolates_by_project()
     {
@@ -102,6 +109,8 @@ public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- PUT /agents/{id} ----------
 
+    // Co testuje: aktualizację pól agenta, walidację pustego modelu (400) i blokadę edycji obcego agenta (404).
+    // Po co: zapobiega modyfikacji agentów między projektami (IDOR) oraz zapisowi błędnej konfiguracji LLM.
     [Fact]
     public async Task Update_agent_updates_fields_and_validates_ownership_and_required_fields()
     {
@@ -173,6 +182,8 @@ public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- GET /agents/{id}/runs ----------
 
+    // Co testuje: pobieranie historii uruchomień agenta posortowanej od najnowszych z tytułem zadania i liczbą logów.
+    // Po co: zasila modal historii uruchomień w zakładce AgentsTab i weryfikuje izolację obcych agentów (404).
     [Fact]
     public async Task Get_agent_runs_returns_newest_first_with_task_title_and_log_count()
     {
@@ -223,6 +234,8 @@ public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- GET /agents/models ----------
 
+    // Co testuje: pobieranie i sortowanie lokalnych modeli z Ollama (/api/tags) oraz graceful degradation gdy Ollama nie odpowiada.
+    // Po co: UI musi wyświetlić listę modeli albo przełączyć się na ręczne wpisywanie nazwy bez błędu 500.
     [Fact]
     public async Task Get_models_returns_available_true_and_sorted_models_when_ollama_responds()
     {
@@ -297,6 +310,8 @@ public class AgentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Authorization ----------
 
+    // Co testuje: że członek bez uprawnienia ManageAgents może czytać listę agentów (200), ale mutacje zwracają 403.
+    // Po co: weryfikuje egzekwowanie RBAC po stronie serwera niezależnie od ukrycia przycisków w UI.
     [Fact]
     public async Task Member_without_ManageAgents_can_read_agents_and_models_but_gets_403_on_mutations()
     {

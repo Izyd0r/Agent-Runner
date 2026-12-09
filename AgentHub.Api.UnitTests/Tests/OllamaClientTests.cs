@@ -6,6 +6,11 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe klienta <see cref="OllamaClient"/> komunikującego się z lokalnym serwerem Ollama (/api/chat, /api/tags).
+/// Cel: sprawdzenie poprawnego formatu żądań (model, temperatura, okno kontekstu num_ctx=16384, definicje narzędzi),
+/// parsowania odpowiedzi tekstowych i wywołań tool_calls, zliczania tokenów oraz sortowania i fallbacku listy modeli.
+/// </summary>
 public sealed class OllamaClientTests
 {
     private sealed class RecordingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
@@ -31,6 +36,8 @@ public sealed class OllamaClientTests
 
     // ---------- ChatAsync: Plain Text & Request Payload ----------
 
+    // Co testuje: poprawność payloadu wysyłanego do /api/chat (stream=false, num_ctx=16384, tools) oraz odczyt tokenów.
+    // Po co: gwarantuje prawidłową komunikację z lokalnym serwerem Ollama i poprawne raportowanie statystyk tokenów.
     [Fact]
     public async Task ChatAsync_sends_expected_payload_and_parses_plain_text_and_token_counts()
     {
@@ -87,6 +94,8 @@ public sealed class OllamaClientTests
 
     // ---------- ChatAsync: tool_calls ----------
 
+    // Co testuje: deserializację tablicy tool_calls (nazwa funkcji i argumenty JSON) z odpowiedzi modelu.
+    // Po co: umożliwia AgentRunnerowi wykonywanie kolejnych wywołań narzędzi w pętli agentowej.
     [Fact]
     public async Task ChatAsync_parses_tool_calls_with_function_name_and_arguments()
     {
@@ -135,6 +144,8 @@ public sealed class OllamaClientTests
 
     // ---------- ChatAsync: Missing Token Counts ----------
 
+    // Co testuje: przyjęcie wartości 0 dla prompt_eval_count / eval_count, gdy Ollama ich nie zwróci.
+    // Po co: zapobiega błędom NullReference/deserializacji przy starszych lub niestandardowych odpowiedziach modeli.
     [Fact]
     public async Task ChatAsync_defaults_token_counts_to_zero_when_omitted()
     {
@@ -168,6 +179,8 @@ public sealed class OllamaClientTests
 
     // ---------- ChatAsync: Non-2xx Errors ----------
 
+    // Co testuje: rzucanie wyjątku z kodem błędu (np. 404 brak modelu, 500 awaria runnera) dla odpowiedzi nie-2xx.
+    // Po co: pozwala AgentRunnerowi zapisać czytelny błąd w logach i zakończyć zadanie statusem Failed.
     [Theory]
     [InlineData(HttpStatusCode.NotFound, 404, """{"error":"model 'missing:latest' not found"}""")]
     [InlineData(HttpStatusCode.InternalServerError, 500, """{"error":"runner process terminated"}""")]
@@ -195,6 +208,8 @@ public sealed class OllamaClientTests
 
     // ---------- ListModelsAsync ----------
 
+    // Co testuje: pobieranie listy modeli z /api/tags, sortowanie alfabetyczne i obsługę braku pola details.
+    // Po co: zasila selektor modeli w zakładce AgentsTab na frontendzie bez wywalania się na lokalnych modelach bez metadanych.
     [Fact]
     public async Task ListModelsAsync_parses_details_handles_missing_details_and_sorts_by_name()
     {

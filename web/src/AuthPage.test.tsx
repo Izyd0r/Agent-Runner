@@ -5,7 +5,14 @@ import AppRoutes from './AppRoutes'
 import { renderWithProviders } from './test/render'
 import { getToken } from './api'
 
+/**
+ * Testy integracyjne widoku uwierzytelniania (AuthPage) i ochrony tras (Protected w AppRoutes).
+ * Co testują: przekierowanie niezalogowanych użytkowników na /auth, walidację logowania i rejestracji,
+ * obsługę błędów API oraz wszystkie tryby resetowania hasła (forgot -> sent -> reset z parametrów URL).
+ * Po co są: weryfikują krytyczną ścieżkę wejścia użytkownika do aplikacji i poprawność zapisu sesji w localStorage.
+ */
 describe('AuthPage & Protected routing', () => {
+  // Sprawdza, czy wejście na "/" bez tokena przekierowuje użytkownika na ekran logowania.
   it('redirects unauthenticated users from / to /auth', async () => {
     renderWithProviders(<AppRoutes />, { route: '/' })
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
@@ -23,6 +30,7 @@ describe('AuthPage & Protected routing', () => {
     expect(screen.getByText('Min 6 characters')).toBeInTheDocument()
   })
 
+  // Sprawdza poprawne logowanie, zapis tokena w localStorage i przejście na listę projektów.
   it('logs in with valid credentials and navigates to Projects dashboard', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AppRoutes />, { route: '/auth' })
@@ -46,6 +54,7 @@ describe('AuthPage & Protected routing', () => {
     expect(await screen.findByText('Invalid email or password.')).toBeInTheDocument()
   })
 
+  // Sprawdza walidację pól rejestracji (DisplayName, zgodność haseł) oraz automatyczne zalogowanie po signup.
   it('validates registration fields and auto-logs in after signup', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AppRoutes />, { route: '/auth' })
@@ -84,6 +93,7 @@ describe('AuthPage & Protected routing', () => {
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
   })
 
+  // Sprawdza wejście z linku z e-maila (?mode=reset&email=...&code=...) oraz walidację braku kodu resetu.
   it('supports deep-linked password reset mode via query params', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AppRoutes />, {

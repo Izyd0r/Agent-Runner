@@ -4,6 +4,11 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Auth;
 
+/// <summary>
+/// Testy integracyjne własnych endpointów konta i profilu (/api/auth/signup, /api/me, /api/me/email, /api/me/password, /api/auth/forgot-password).
+/// Cel: weryfikacja normalizacji pól profilu (DisplayName, @GitHubUsername, RoleTitle), zmiany adresu e-mail i hasła,
+/// obsługi konfliktów duplikacji (409), resetu hasła także dla niepotwierdzonych kont oraz autoryzacji 401.
+/// </summary>
 public class ProfileAndCustomAuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private record MeDto(
@@ -13,8 +18,10 @@ public class ProfileAndCustomAuthTests(ApiFactory factory) : IClassFixture<ApiFa
         string? GitHubUsername,
         string? RoleTitle);
 
-    // ---------- /api/auth/signup ----------
+    // ---------- Rejestracja z profilem (/api/auth/signup) ----------
 
+    // Co testuje: tworzenie konta z przycinaniem białych znaków i usuwaniem prefiksu '@' z GitHubUsername.
+    // Po co: zapewnia spójne dane profilu w bazie i waliduje wymagane pola (400 przy brakach lub duplikacie e-maila).
     [Fact]
     public async Task Signup_with_valid_data_creates_user_and_normalizes_profile_fields()
     {
@@ -110,8 +117,10 @@ public class ProfileAndCustomAuthTests(ApiFactory factory) : IClassFixture<ApiFa
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    // ---------- /api/me (GET & PUT) ----------
+    // ---------- Aktualizacja profilu (/api/me GET & PUT) ----------
 
+    // Co testuje: odczyt i aktualizację pól profilu zalogowanego użytkownika oraz walidację pustego DisplayName.
+    // Po co: gwarantuje spójność modalu ustawień konta (AccountModal) z backendem.
     [Fact]
     public async Task Put_me_updates_and_normalizes_profile()
     {
@@ -149,8 +158,10 @@ public class ProfileAndCustomAuthTests(ApiFactory factory) : IClassFixture<ApiFa
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    // ---------- /api/me/email ----------
+    // ---------- Zmiana adresu e-mail (/api/me/email) ----------
 
+    // Co testuje: zmianę adresu e-mail i nazwy użytkownika po podaniu poprawnego hasła oraz obsługę błędów 400/409.
+    // Po co: chroni przed przejęciem konta bez znajomości hasła oraz przed kolizją z istniejącym e-mailem.
     [Fact]
     public async Task Change_email_updates_email_and_username_for_future_logins()
     {
@@ -255,8 +266,10 @@ public class ProfileAndCustomAuthTests(ApiFactory factory) : IClassFixture<ApiFa
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    // ---------- Custom /api/auth/forgot-password & /reset-password ----------
+    // ---------- Własny reset hasła (/api/auth/forgot-password & /reset-password) ----------
 
+    // Co testuje: możliwość resetu hasła także dla użytkowników bez potwierdzonego e-maila (w przeciwieństwie do domyślnego Identity).
+    // Po co: dopasowuje proces odzyskiwania hasła do środowiska bez produkcyjnej bramki SMTP.
     [Fact]
     public async Task Custom_forgot_and_reset_password_works_even_without_confirmed_email()
     {

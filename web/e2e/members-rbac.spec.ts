@@ -1,6 +1,17 @@
+/**
+ * Testy End-to-End (Playwright): Członkowie projektu, niestandardowe role i egzekwowanie uprawnień RBAC w UI.
+ *
+ * Co testuje:
+ * - Tworzenie nowej roli o wybranych uprawnieniach (np. `Sync GitHub repo`) oraz zapraszanie zarejestrowanego członka zespołu.
+ * - Ukrywanie wszystkich kontrolek zapisu/edycji we wszystkich zakładkach projektu (Board, Agents, Members & Roles), gdy użytkownik ma uprawnienia tylko do odczytu.
+ *
+ * Po co jest:
+ * Gwarantuje spójność polityki bezpieczeństwa RBAC na poziomie interfejsu użytkownika — brak uprawnień musi skutkować brakiem akcji modyfikujących.
+ */
 import { test, expect } from '@playwright/test'
 
 test.describe('Members, Custom Roles & RBAC Enforcement E2E', () => {
+  // Test weryfikuje utworzenie nowej roli z wybranymi uprawnieniami i dodanie istniejącego użytkownika do projektu po adresie e-mail.
   test('creates a custom role and invites a registered teammate', async ({ page }) => {
     await page.goto('/?autostart=1')
     await page.getByText('AgentHub Core').click()
@@ -25,6 +36,7 @@ test.describe('Members, Custom Roles & RBAC Enforcement E2E', () => {
     await expect(page.getByText('Sam Patel').first()).toBeVisible()
   })
 
+  // Test przechwytuje warstwę fetch i degraduje uprawnienia użytkownika do pustej listy, sprawdzając ukrycie przycisków modyfikacji w całym projekcie.
   test('hides write controls across all tabs when user has read-only permissions', async ({ page }) => {
     const projectId = '11111111-1111-4111-8111-111111111111'
 

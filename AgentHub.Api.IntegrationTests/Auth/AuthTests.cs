@@ -4,10 +4,17 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Auth;
 
+/// <summary>
+/// Testy integracyjne uwierzytelniania opartego na ASP.NET Core Identity (/api/auth/*).
+/// Cel: weryfikacja rejestracji, polityki haseł, logowania i odświeżania tokenów Bearer, potwierdzania e-maila,
+/// resetu hasła (bez enumeracji użytkowników), zarządzania kontem (/manage/info, /manage/2fa) oraz ochrony przed dostępem bez tokena (401).
+/// </summary>
 public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    // ---------- register ----------
+    // ---------- Rejestracja (register) ----------
 
+    // Co testuje: poprawną rejestrację użytkownika (HTTP 200) i wysyłkę e-maila potwierdzającego.
+    // Po co: weryfikuje podstawowy punkt wejścia do systemu i integrację z IEmailSender.
     [Fact]
     public async Task Register_with_valid_data_returns_200_and_sends_confirmation_email()
     {
@@ -62,8 +69,10 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    // ---------- login ----------
+    // ---------- Logowanie i tokeny Bearer (login) ----------
 
+    // Co testuje: uzyskanie pary AccessToken/RefreshToken dla poprawnych danych oraz odrzucanie błędnych haseł (401).
+    // Po co: potwierdza poprawność wydawania tokenów uwierzytelniających przez ASP.NET Core Identity.
     [Fact]
     public async Task Login_with_valid_credentials_returns_tokens()
     {
@@ -112,8 +121,10 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         res.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    // ---------- refresh ----------
+    // ---------- Odświeżanie sesji (refresh) ----------
 
+    // Co testuje: wymianę ważnego RefreshToken na nowy AccessToken akceptowany przez chronione endpointy.
+    // Po co: umożliwia bezprzerwową pracę użytkownika z 60-minutowym timerem sesji na frontendzie.
     [Fact]
     public async Task Refresh_with_valid_token_returns_new_working_access_token()
     {
@@ -184,8 +195,10 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         factory.Emails.Sent.Count(e => e.Email == email && e.Kind == "confirm").ShouldBe(before + 1);
     }
 
-    // ---------- forgot / reset password (Identity endpoints) ----------
+    // ---------- Odzyskiwanie hasła (forgot / reset password) ----------
 
+    // Co testuje: zwracanie HTTP 200 dla nieznanego e-maila bez wysyłania wiadomości oraz pełny przepływ resetu hasła.
+    // Po co: zapobiega enumeracji zarejestrowanych kont (user enumeration) i sprawdza zmianę hasła kodem z maila.
     [Fact]
     public async Task ForgotPassword_for_unknown_email_returns_200_and_sends_nothing()
     {
@@ -299,8 +312,10 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    // ---------- authorization ----------
+    // ---------- Autoryzacja (brak/błędny token -> 401) ----------
 
+    // Co testuje: odrzucanie żądań bez nagłówka Authorization lub z błędnym tokenem statusem 401 Unauthorized.
+    // Po co: zapewnia, że żaden endpoint zarządzania kontem nie jest dostępny anonimowo.
     [Theory]
     [InlineData("GET", "/api/auth/manage/info")]
     [InlineData("POST", "/api/auth/manage/info")]

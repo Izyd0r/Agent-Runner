@@ -18,7 +18,14 @@ function renderProjectRoute() {
   )
 }
 
+/**
+ * Testy komponentowe głównego widoku projektu (ProjectPage) i przełączania zakładek.
+ * Co testują: widoczność przycisków Edit/Delete zależną od uprawnień RBAC i własności projektu,
+ * nawigację między zakładkami (Board, Agents, Members & Roles), obsługę błędów zapisu oraz powrót na "/" po usunięciu projektu.
+ * Po co są: gwarantują poprawną kontrolę dostępu na poziomie całego widoku projektu i bezpieczne przekierowania.
+ */
 describe('ProjectPage workspace & RBAC gating', () => {
+  // Sprawdza widoczność akcji administracyjnych dla właściciela oraz przełączanie zakładek Agents i Members & Roles.
   it('shows Edit and Delete buttons for project owner and switches tabs', async () => {
     const user = userEvent.setup()
     renderProjectRoute()
@@ -34,6 +41,7 @@ describe('ProjectPage workspace & RBAC gating', () => {
     expect(await screen.findByText(/Members \(2\)/)).toBeInTheDocument()
   })
 
+  // Sprawdza ukrycie przycisków edycji i usuwania dla zwykłego członka bez uprawnień.
   it('hides Edit and Delete buttons for read-only non-owner members', async () => {
     mockDb.projects[0].isOwner = false
     mockDb.projects[0].permissions = []
@@ -44,6 +52,7 @@ describe('ProjectPage workspace & RBAC gating', () => {
     expect(screen.queryByRole('button', { name: 'Delete project' })).not.toBeInTheDocument()
   })
 
+  // Sprawdza wyświetlenie czytelnego komunikatu błędu w modalu, gdy żądanie PUT /projects/:id zawiedzie (500).
   it('shows inline error if saving project edits fails', async () => {
     server.use(
       http.put(`/api/projects/${DEMO_PROJECT_ID}`, () => new HttpResponse('Server error', { status: 500 })),
@@ -58,6 +67,7 @@ describe('ProjectPage workspace & RBAC gating', () => {
     expect(await within(dialog).findByText(/Couldn’t save changes/i)).toBeInTheDocument()
   })
 
+  // Sprawdza przekierowanie na pulpit główny "/" po pomyślnym usunięciu projektu przez właściciela.
   it('navigates back to / after owner deletes the project', async () => {
     const user = userEvent.setup()
     renderProjectRoute()

@@ -13,7 +13,14 @@ import {
 import { server } from './mocks/server'
 import type { Run } from './types'
 
+/**
+ * Testy komponentowe modalu podglądu logów uruchomienia agenta (RunLogModal).
+ * Co testują: prezentację telemetrii (kroki, tokeny wejścia/wyjścia, liczba wywołań narzędzi), link do PR,
+ * przełącznik kolejnych prób (attempts), stan oczekiwania bez logów oraz przyrostowe odpytywanie ?after=<lastId>.
+ * Po co są: weryfikują kluczowy mechanizm obserwacji pracy agenta na żywo bez duplikowania wpisów logów.
+ */
 describe('RunLogModal & incremental log polling', () => {
+  // Sprawdza poprawne obliczenie sum tokenów, liczby kroków/narzędzi, nazwę gałęzi i link do Pull Requesta.
   it('renders telemetry totals, branch code, PR link, and log entries for a completed run', async () => {
     const agents = mockDb.agentsByProject[DEMO_PROJECT_ID]
     const taskRuns = mockDb.runsByProject[DEMO_PROJECT_ID]
@@ -41,6 +48,7 @@ describe('RunLogModal & incremental log polling', () => {
     expect(screen.queryByLabelText('Select run attempt')).not.toBeInTheDocument()
   })
 
+  // Sprawdza pojawienie się selektora prób (attempt switcher) wyłącznie przy wielu uruchomieniach tego samego zadania.
   it('shows attempt switcher only when taskRuns has multiple attempts', async () => {
     const agents = mockDb.agentsByProject[DEMO_PROJECT_ID]
     const secondRun: Run = {
@@ -70,6 +78,7 @@ describe('RunLogModal & incremental log polling', () => {
     expect(await screen.findByRole('combobox', { name: 'Select run attempt' })).toBeInTheDocument()
   })
 
+  // Sprawdza komunikat "Waiting for output…" zanim agent zapisze pierwszy wpis w logach.
   it('shows empty waiting state when a run has no logs yet', async () => {
     const emptyRunId = 'eeee3333-3333-4333-8333-333333333333'
     mockDb.runsByProject[DEMO_PROJECT_ID].push({
@@ -97,6 +106,7 @@ describe('RunLogModal & incremental log polling', () => {
     expect(await screen.findByText('Waiting for output…')).toBeInTheDocument()
   })
 
+  // Sprawdza, czy kolejne odpytania używają kursora ?after=<lastId> i dopisują nowe logi bez duplikatów.
   it('appends incremental logs using ?after=<lastId> without duplicating entries', async () => {
     const liveRunId = 'eeee4444-4444-4444-8444-444444444444'
     const seenAfter: number[] = []

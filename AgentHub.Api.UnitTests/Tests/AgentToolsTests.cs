@@ -4,6 +4,12 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe klasy <see cref="AgentTools"/> udostępniającej modelowi LLM bezpieczne narzędzia
+/// do pracy wewnątrz przestrzeni roboczej (list_files, read_file, write_file, replace_in_file, run_command).
+/// Cel: zapewnienie ochrony przed atakami Path Traversal, modyfikacją katalogu .git, wykonaniem
+/// niedozwolonych poleceń systemowych oraz sprawdzenie poprawności edycji plików i ucinania długich wyników.
+/// </summary>
 public sealed class AgentToolsTests : IDisposable
 {
     private readonly string _parentDir = Path.Combine(Path.GetTempPath(), "agent-tools-suite-" + Guid.NewGuid());
@@ -27,6 +33,8 @@ public sealed class AgentToolsTests : IDisposable
 
     // ---------- Path Traversal & .git Protection ----------
 
+    // Co testuje: blokowanie wyjścia poza katalog roboczy (../, kolizja prefiksów nazw katalogów) oraz dostępu do .git.
+    // Po co: kluczowa bariera bezpieczeństwa chroniąca system plików hosta i historię Git przed manipulacją przez LLM.
     [Theory]
     [InlineData("../secret.txt")]
     [InlineData("sub/../../outside.txt")]
@@ -53,6 +61,8 @@ public sealed class AgentToolsTests : IDisposable
         (await File.ReadAllTextAsync(Path.Combine(evilDir, "file.txt"))).ShouldBe("top-secret");
     }
 
+    // Co testuje: rozróżnienie ścieżek bezwzględnych poza workspace (blokada) i wewnątrz workspace (dozwolone).
+    // Po co: zapobiega obejściu walidacji ścieżek względnych przy użyciu ścieżki absolutnej.
     [Fact]
     public async Task Absolute_path_outside_workspace_is_blocked_while_absolute_path_inside_workspace_is_allowed()
     {
@@ -85,6 +95,8 @@ public sealed class AgentToolsTests : IDisposable
 
     // ---------- write_file & read_file ----------
 
+    // Co testuje: automatyczne tworzenie zagnieżdżonych katalogów oraz nadpisywanie istniejącego pliku przez write_file.
+    // Po co: zapewnia, że agent może tworzyć nowe moduły w strukturze katalogów bez osobnego narzędzia mkdir.
     [Fact]
     public async Task Write_file_creates_nested_directories_and_overwrites_existing_content()
     {
@@ -101,6 +113,8 @@ public sealed class AgentToolsTests : IDisposable
         read.ShouldBe("v2");
     }
 
+    // Co testuje: próg przycinania treści w read_file (dokładnie 8000 znaków vs >8000 znaków).
+    // Po co: chroni okno kontekstowe modelu LLM przed przepełnieniem przez duże pliki.
     [Fact]
     public async Task Read_file_does_not_truncate_at_8000_chars_and_truncates_above_8000_chars()
     {
@@ -133,6 +147,8 @@ public sealed class AgentToolsTests : IDisposable
 
     // ---------- replace_in_file ----------
 
+    // Co testuje: zachowanie replace_in_file dla 0, wielu oraz dokładnie 1 dopasowania fragmentu.
+    // Po co: wymusza jednoznaczne poprawki w kodzie — przy wielokrotnym dopasowaniu zwraca błąd zamiast psuć plik.
     [Fact]
     public async Task Replace_in_file_handles_zero_one_and_multiple_matches()
     {
@@ -202,6 +218,8 @@ public sealed class AgentToolsTests : IDisposable
 
     // ---------- run_command ----------
 
+    // Co testuje: białą listę poleceń w run_command (odrzucanie rm, git, bash, curl oraz innej wielkości liter DOTNET).
+    // Po co: ogranicza powierzchnię ataku — agent może uruchamiać wyłącznie narzędzia budowania/testów (dotnet, npm, pytest).
     [Theory]
     [InlineData("rm")]
     [InlineData("git")]
@@ -232,6 +250,8 @@ public sealed class AgentToolsTests : IDisposable
 
     // ---------- Argument & Unknown Tool Errors ----------
 
+    // Co testuje: zwracanie błędów w formie tekstu dla nieznanego narzędzia lub brakujących argumentów zamiast rzucania wyjątku.
+    // Po co: pozwala modelowi LLM odczytać komunikat błędu i poprawić wywołanie w kolejnym kroku pętli.
     [Fact]
     public async Task Unknown_tool_and_missing_arguments_return_error_text_without_throwing()
     {

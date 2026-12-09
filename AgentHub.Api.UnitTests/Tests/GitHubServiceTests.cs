@@ -6,6 +6,12 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe serwisu <see cref="GitHubService"/> odpowiedzialnego za otwieranie Pull Requestów
+/// przez GitHub REST API.
+/// Cel: weryfikacja walidacji adresów repozytoriów (brak zbędnych żądań HTTP dla błędnych URL),
+/// poprawności nagłówków autoryzacji/User-Agent oraz obsługi błędów HTTP 401/422.
+/// </summary>
 public sealed class GitHubServiceTests
 {
     private sealed class RecordingHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
@@ -28,6 +34,8 @@ public sealed class GitHubServiceTests
 
     // ---------- Invalid URLs (no HTTP call) ----------
 
+    // Co testuje: zwracanie null bez wykonania żądania HTTP dla niepoprawnych lub obcych adresów URL.
+    // Po co: zapobiega wysyłaniu tokena GitHub PAT pod niezweryfikowane lub błędne domeny (np. GitLab, HTTP).
     [Theory]
     [InlineData("")]
     [InlineData("http://github.com/owner/repo")]
@@ -55,6 +63,8 @@ public sealed class GitHubServiceTests
 
     // ---------- Valid PR Creation & Request Verification ----------
 
+    // Co testuje: poprawne wysłanie żądania POST /repos/{owner}/{repo}/pulls wraz z nagłówkami i odczytanie html_url.
+    // Po co: gwarantuje zgodność integracji z kontraktem GitHub REST API niezależnie od końcowego .git lub /.
     [Theory]
     [InlineData("https://github.com/acme/agent-hub")]
     [InlineData("https://github.com/acme/agent-hub.git")]
@@ -104,6 +114,8 @@ public sealed class GitHubServiceTests
 
     // ---------- Error Status Codes ----------
 
+    // Co testuje: rzucenie InvalidOperationException z kodem HTTP i treścią błędu przy odpowiedziach 401/422.
+    // Po co: pozwala AgentRunner zapisać dokładną przyczynę niepowodzenia utworzenia PR w logach uruchomienia.
     [Theory]
     [InlineData(HttpStatusCode.UnprocessableEntity, 422, """{"message":"Validation Failed","errors":[{"message":"A pull request already exists"}]}""")]
     [InlineData(HttpStatusCode.Unauthorized, 401, """{"message":"Bad credentials"}""")]

@@ -4,6 +4,11 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Columns;
 
+/// <summary>
+/// Testy integracyjne dynamicznych kolumn tablicy Kanban (/api/projects/{projectId}/columns/*).
+/// Cel: weryfikacja leniwego tworzenia kolumn domyślnych, zmiany kolejności (reorder), wyłączności flagi IsReviewTarget,
+/// przenoszenia zadań przy usuwaniu niepustej kolumny (moveTo), blokady usunięcia ostatniej kolumny i uprawnienia ManageColumns.
+/// </summary>
 public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private record ColumnDto(Guid Id, string Name, string Color, int Position, bool IsReviewTarget);
@@ -11,6 +16,8 @@ public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- GET (lazy defaults) ----------
 
+    // Co testuje: jednorazowe leniwe utworzenie domyślnych kolumn (To Do, In Progress, In Review, Done) przy pierwszym GET.
+    // Po co: gwarantuje spójną kolejność i idempotentność tablicy Kanban dla każdego nowego projektu.
     [Fact]
     public async Task Get_columns_seeds_defaults_once_in_position_order()
     {
@@ -71,6 +78,8 @@ public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- PUT /reorder ----------
 
+    // Co testuje: zmianę kolejności kolumn (PUT /reorder) oraz odrzucanie niepełnej listy, duplikatów i ID z obcego projektu.
+    // Po co: utrzymuje spójność pozycji kolumn podczas przeciągania (DnD) i chroni przed manipulacją między projektami.
     [Fact]
     public async Task Reorder_columns_updates_positions_sequentially()
     {
@@ -122,6 +131,8 @@ public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- PUT /{id} ----------
 
+    // Co testuje: wyłączność flagi IsReviewTarget — ustawienie jej na jednej kolumnie automatycznie czyści ją na poprzedniej.
+    // Po co: AgentRunner po sukcesie przenosi zadanie dokładnie do jednej kolumny docelowej (Review).
     [Fact]
     public async Task Update_column_sets_review_target_exclusively_within_project()
     {
@@ -221,6 +232,8 @@ public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
         lastDel.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // Co testuje: wymóg podania poprawnego ?moveTo przy usuwaniu niepustej kolumny oraz blokadę usunięcia ostatniej kolumny.
+    // Po co: realizuje DeleteBehavior.NoAction z AppDb — żadne zadanie nie może zostać osierocone bez kolumny.
     [Fact]
     public async Task Delete_column_with_tasks_requires_valid_moveTo_and_appends_tasks()
     {
@@ -274,6 +287,8 @@ public class ColumnTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Authorization ----------
 
+    // Co testuje: egzekwowanie uprawnienia ManageColumns (odczyt 200, tworzenie/edycja/reorder/usuwanie 403).
+    // Po co: potwierdza, że członkowie tylko-do-odczytu nie mogą zmieniać struktury tablicy przez API.
     [Fact]
     public async Task Member_without_ManageColumns_can_read_but_gets_403_on_mutations()
     {

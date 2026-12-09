@@ -4,10 +4,18 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Roles;
 
+/// <summary>
+/// Testy integracyjne niestandardowych ról RBAC (/api/projects/{projectId}/roles/* i /permissions).
+/// Cel: weryfikacja listy dostępnych flag uprawnień (bez meta-flag None/All/DefaultMember), CRUD ról,
+/// przełączania domyślnej roli (isDefault), walidacji kolorów/długości nazwy, egzekwowania unikalności (409)
+/// i kontroli dostępu ManageRoles (403).
+/// </summary>
 public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     // ---------- GET /permissions ----------
 
+    // Co testuje: zwracanie listy przypisywalnych uprawnień bez meta-flag (None, All, DefaultMember).
+    // Po co: zasila formularz tworzenia ról na frontendzie wyłącznie legalnymi uprawnieniami.
     [Fact]
     public async Task Get_permissions_returns_assignable_flags_excluding_meta_values()
     {
@@ -47,6 +55,8 @@ public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- POST /roles ----------
 
+    // Co testuje: tworzenie roli, przycinanie nazwy, domyślny kolor "gray" i ignorowanie nieznanych lub eskalujących uprawnień ("All").
+    // Po co: chroni przed wstrzyknięciem nadmiarowych uprawnień podczas tworzenia roli przez API.
     [Fact]
     public async Task Create_role_returns_201_trims_name_defaults_color_and_ignores_unknown_permissions()
     {
@@ -70,6 +80,8 @@ public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         created.Permissions.ShouldBe(["CreateTasks", "EditTasks"], ignoreOrder: true);
     }
 
+    // Co testuje: przełączanie flagi isDefault — ustawienie jej na nowej roli czyści ją na roli Member.
+    // Po co: w projekcie zawsze powinna istnieć co najwyżej jedna rola domyślna dla nowo zapraszanych osób.
     [Fact]
     public async Task Create_role_with_isDefault_true_clears_previous_default_role()
     {
@@ -113,6 +125,8 @@ public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // Co testuje: wymuszenie unikalności nazwy roli w ramach projektu (HTTP 409 Conflict).
+    // Po co: weryfikuje obsługę unikalnego indeksu AppDb (ProjectId, Name) i spójność z UI.
     [Fact]
     public async Task Create_duplicate_role_name_returns_409()
     {
@@ -230,6 +244,8 @@ public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Authorization ----------
 
+    // Co testuje: egzekwowanie uprawnienia ManageRoles (odczyt 200, tworzenie/edycja/usuwanie 403).
+    // Po co: zapobiega modyfikacji ról i uprawnień przez nieuprawnionych członków zespołu.
     [Fact]
     public async Task Member_without_ManageRoles_can_read_roles_but_gets_403_on_mutations()
     {

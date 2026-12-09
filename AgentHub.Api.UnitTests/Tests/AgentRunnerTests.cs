@@ -11,6 +11,13 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe usługi w tle <see cref="AgentRunner"/>, która wykonuje zadania przypisane do agentów AI.
+/// Cel: weryfikacja pełnego cyklu życia uruchomienia (odzyskiwanie po awarii, pętla wywołań narzędzi LLM,
+/// commit i push do lokalnego repozytorium Git, utworzenie Pull Requesta na GitHubie, przeniesienie zadania
+/// do kolumny Review oraz obsługa błędów i limitu kroków).
+/// Używa tymczasowej bazy SQLite, lokalnego bare-repo Git oraz atrap HTTP dla Ollamy i GitHub API.
+/// </summary>
 public sealed class AgentRunnerTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "agent-runner-test-" + Guid.NewGuid());
@@ -215,6 +222,8 @@ public sealed class AgentRunnerTests : IDisposable
 
     // ---------- Startup Recovery ----------
 
+    // Co testuje: przy starcie usługi stare uruchomienia Queued/Running są oznaczane jako Failed (bez ruszania Succeeded).
+    // Po co: po restarcie lub awarii serwera osierocone runy nie mogą zostać zawieszone w stanie aktywnym.
     [Fact]
     public async Task StartAsync_marks_leftover_Queued_and_Running_runs_as_Failed()
     {
@@ -259,6 +268,8 @@ public sealed class AgentRunnerTests : IDisposable
 
     // ---------- Happy Path: Tool Loop -> Commit -> Push -> PR -> Review Column ----------
 
+    // Co testuje: pełny scenariusz sukcesu — wywołanie narzędzia write_file przez LLM, commit, push, utworzenie PR i przeniesienie zadania do kolumny Review.
+    // Po co: sprawdza integrację pętli agentowej, Git, GitHub API, logów uruchomienia i czyszczenia worktree po zakończeniu.
     [Fact]
     public async Task RunOneAsync_executes_tool_loop_commits_pushes_creates_PR_and_moves_task_to_review_column()
     {
@@ -350,6 +361,8 @@ public sealed class AgentRunnerTests : IDisposable
 
     // ---------- No Token: Local Commit Only, Keep Workspace ----------
 
+    // Co testuje: zachowanie przy braku tokena GitHub PAT — agent zapisuje commit lokalnie i nie wywołuje GitHub PR API.
+    // Po co: chroni przed utratą zmian wygenerowanych przez agenta (worktree zostaje na dysku do ręcznego wglądu).
     [Fact]
     public async Task RunOneAsync_commits_locally_and_keeps_worktree_when_no_github_token_is_set()
     {
@@ -422,6 +435,8 @@ public sealed class AgentRunnerTests : IDisposable
 
     // ---------- MaxSteps (25) Limit ----------
 
+    // Co testuje: przerwanie pętli po przekroczeniu limitu MaxSteps = 25 i oznaczenie uruchomienia jako Failed.
+    // Po co: zabezpiecza przed nieskończoną pętlą wywołań modelu LLM i wyczerpaniem zasobów/czasu.
     [Fact]
     public async Task RunOneAsync_stops_and_marks_run_Failed_when_MaxSteps_25_is_exceeded()
     {
@@ -488,6 +503,8 @@ public sealed class AgentRunnerTests : IDisposable
 
     // ---------- Missing GitHub URL Failure ----------
 
+    // Co testuje: natychmiastowe zakończenie runa błędem, gdy projekt nie ma skonfigurowanego adresu GitHubUrl.
+    // Po co: zapobiega zbędnemu wywołaniu Ollamy i zapisuje czytelny komunikat błędu w RunLogs.
     [Fact]
     public async Task RunOneAsync_marks_run_Failed_and_logs_error_when_project_has_no_GitHubUrl()
     {

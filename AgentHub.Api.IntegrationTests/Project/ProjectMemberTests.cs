@@ -4,8 +4,16 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Projects;
 
+/// <summary>
+/// Testy integracyjne zarządzania członkami projektu (/api/projects/{projectId}/members/*).
+/// Cel: weryfikacja zapraszania zarejestrowanych użytkowników (domyślne przypisanie roli Member, błędy 400/404/409),
+/// zmiany lub usunięcia roli członka (fallback na "No Role"), usuwania członka z utratą dostępu do projektu
+/// oraz ochrony właściciela projektu przed usunięciem lub zmianą roli.
+/// </summary>
 public class ProjectMemberTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    // Co testuje: zaproszenie zarejestrowanego użytkownika bez podania roleId — automatyczne przypisanie domyślnej roli Member.
+    // Po co: zapewnia bezkonfiguracyjne zapraszanie członków z bezpiecznym zestawem domyślnych uprawnień.
     [Fact]
     public async Task Invite_member_without_roleId_assigns_default_Member_role()
     {
@@ -32,6 +40,8 @@ public class ProjectMemberTests(ApiFactory factory) : IClassFixture<ApiFactory>
         members[1].RoleColor.ShouldBe("blue");
     }
 
+    // Co testuje: walidację zaproszeń: pusty e-mail (400), nieznany użytkownik (404), obca rola (400), duplikat członka (409).
+    // Po co: chroni integralność relacji członkowskich i zapobiega przypisaniu roli z innego projektu.
     [Fact]
     public async Task Invite_member_validation_and_conflict_cases()
     {
@@ -64,6 +74,8 @@ public class ProjectMemberTests(ApiFactory factory) : IClassFixture<ApiFactory>
             .StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
+    // Co testuje: zmianę roli członka (PATCH /role), wyczyszczenie roli (fallback na "No Role") i blokadę zmiany roli właściciela (400).
+    // Po co: gwarantuje, że właściciel projektu nie może przypadkowo stracić kontroli administracyjnej.
     [Fact]
     public async Task Patch_member_role_updates_role_and_protects_owner()
     {
@@ -102,6 +114,8 @@ public class ProjectMemberTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new { roleId = customRole.Id })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // Co testuje: usunięcie zwykłego członka (z natychmiastową utratą dostępu do projektu) oraz ochronę właściciela (400).
+    // Po co: weryfikuje natychmiastowe cofnięcie dostępu po usunięciu z zespołu i nieusuwalność właściciela.
     [Fact]
     public async Task Delete_member_removes_regular_member_and_protects_owner()
     {

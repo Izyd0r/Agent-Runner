@@ -24,7 +24,15 @@ const readOnlyProject: Project = {
   permissions: [],
 }
 
+/**
+ * Testy komponentowe tablicy Kanban (Board) oraz szuflady szczegółów zadania (Task Detail Drawer).
+ * Co testują: renderowanie domyślnych kolumn z badge'em PR, ukrywanie akcji zapisu dla ról tylko-do-odczytu (RBAC),
+ * szybkie dodawanie zadań, optymistyczne przenoszenie kart z wycofaniem (rollback) przy błędzie 500,
+ * edycję tytułu w szufladzie, zarządzanie kolumnami oraz uruchamianie agenta z otwarciem RunLogModal.
+ * Po co są: Board jest głównym obszarem roboczym aplikacji — testy chronią przed regresją logiki biznesowej i RBAC.
+ */
 describe('Board Kanban & Task Detail Drawer', () => {
+  // Sprawdza sortowanie domyślnych kolumn, licznik zadań oraz oznaczenie kolumny docelowej PR (IsReviewTarget).
   it('renders BoardColumn.Defaults sorted by position with task counts and PR review badge', async () => {
     renderWithProviders(<Board projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
       authenticated: true,
@@ -38,6 +46,7 @@ describe('Board Kanban & Task Detail Drawer', () => {
     expect(screen.getByText(/3 tasks/)).toBeInTheDocument()
   })
 
+  // Sprawdza ukrycie wszystkich przycisków edycji/przeciągania/uruchamiania dla użytkownika bez uprawnień.
   it('hides write actions across all 6 RBAC permissions for read-only members', async () => {
     renderWithProviders(<Board projectId={DEMO_PROJECT_ID} project={readOnlyProject} />, {
       authenticated: true,
@@ -68,6 +77,7 @@ describe('Board Kanban & Task Detail Drawer', () => {
     expect(localStorage.getItem(`lastAssignee:${DEMO_PROJECT_ID}`)).toBe('')
   })
 
+  // Sprawdza optymistyczne przeniesienie karty do innej kolumny i automatyczny rollback wraz z powiadomieniem przy błędzie PATCH.
   it('moves a task optimistically and rolls back with error toast if PATCH fails', async () => {
     server.use(
       http.patch(`/api/projects/${DEMO_PROJECT_ID}/tasks/${TASK_BOARD_ID}/move`, () =>
@@ -126,6 +136,7 @@ describe('Board Kanban & Task Detail Drawer', () => {
     expect(screen.getByText('User')).toBeInTheDocument()
   })
 
+  // Sprawdza dodawanie kolumny i potwierdzenie przeniesienia zadań podczas usuwania kolumny niepustej.
   it('adds a new column and prompts confirmation when deleting a populated column', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const user = userEvent.setup()
@@ -160,6 +171,7 @@ describe('Board Kanban & Task Detail Drawer', () => {
     expect(await screen.findByText('A board needs at least one column.')).toBeInTheDocument()
   })
 
+  // Sprawdza wysłanie żądania uruchomienia agenta (status Queued) i natychmiastowe otwarcie RunLogModal.
   it('dispatches an agent run in Queued status (Entities.cs default) and opens RunLogModal', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Board projectId={DEMO_PROJECT_ID} project={ownerProject} />, {

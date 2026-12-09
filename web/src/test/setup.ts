@@ -1,3 +1,9 @@
+/**
+ * Globalna konfiguracja środowiska testowego Vitest (`setupFiles`).
+ * Co robi: rejestruje asercje `@testing-library/jest-dom`, dodaje polyfille API przeglądarkowych
+ * brakujących w `jsdom` (`matchMedia`, `ResizeObserver`, `scrollTo`, `document.fonts`)
+ * oraz uruchamia serwer MSW (Mock Service Worker) z czyszczeniem stanu bazy mocka i `localStorage` po każdym teście.
+ */
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'

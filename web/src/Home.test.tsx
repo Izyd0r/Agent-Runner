@@ -5,7 +5,14 @@ import Home from './Home'
 import { renderWithProviders } from './test/render'
 import { mockDb } from './mocks/db'
 
+/**
+ * Testy komponentowe pulpitu projektów (Home).
+ * Co testują: stan pustej listy projektów, renderowanie kart z plakietkami statusu tokena GitHub PAT,
+ * tworzenie projektu z walidacją nazwy, edycję z opcją usunięcia zapisanego PAT oraz potwierdzane usuwanie projektu.
+ * Po co są: weryfikują podstawowy CRUD projektów oraz bezpieczną obsługę pól wrażliwych (PAT) w interfejsie.
+ */
 describe('Home projects dashboard', () => {
+  // Sprawdza czytelny komunikat pustego stanu, gdy użytkownik nie ma jeszcze projektów.
   it('renders empty state when there are no projects', async () => {
     mockDb.projects = []
     renderWithProviders(<Home />, { authenticated: true })
@@ -41,6 +48,7 @@ describe('Home projects dashboard', () => {
     expect(screen.getByText('Handles Stripe invoices')).toBeInTheDocument()
   })
 
+  // Sprawdza wyłączenie pola tekstowego PAT po zaznaczeniu opcji usunięcia tokena oraz wysłanie clearGitHubToken.
   it('allows clearing a saved GitHub PAT during edit and disables PAT input', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Home />, { authenticated: true })
@@ -63,6 +71,7 @@ describe('Home projects dashboard', () => {
     })
   })
 
+  // Sprawdza okno potwierdzenia i poprawne usunięcie projektu z listy.
   it('confirms and deletes a project', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Home />, { authenticated: true })

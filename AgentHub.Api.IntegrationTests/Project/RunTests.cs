@@ -6,6 +6,11 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Runs;
 
+/// <summary>
+/// Testy integracyjne kolejkowania uruchomień agentów i pobierania logów (/api/projects/{projectId}/tasks/{id}/run, /runs/*).
+/// Cel: weryfikacja zwracania HTTP 202 i umieszczania zadania w <see cref="RunQueue"/>, blokady równoległych uruchomień (409),
+/// izolacji projektów, paginacji kursorowej logów przez parametr ?after= oraz uprawnienia RunAgents (403).
+/// </summary>
 public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private record AgentDto(Guid Id, Guid ProjectId, string Name, string Model, string SystemPrompt, double Temperature);
@@ -23,6 +28,8 @@ public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- POST /tasks/{taskId}/run ----------
 
+    // Co testuje: przyjęcie zlecenia uruchomienia agenta (202 Accepted, status Queued) i dodanie ID do kolejki RunQueue.
+    // Po co: weryfikuje asynchroniczne kolejkowanie zadań bez blokowania żądania HTTP.
     [Fact]
     public async Task Start_run_returns_202_creates_queued_run_and_enqueues_id()
     {
@@ -52,6 +59,8 @@ public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
         drained.ShouldContain(run.Id);
     }
 
+    // Co testuje: odrzucanie uruchomienia zadania bez przypisanego agenta (400) oraz zadań z innych projektów (404).
+    // Po co: zapobiega uruchamianiu błędnych lub obcych zadań w RunQueue.
     [Fact]
     public async Task Start_run_validation_and_not_found_cases()
     {
@@ -76,6 +85,8 @@ public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    // Co testuje: blokadę kolejnego runa dla zadania w stanie Queued/Running (409) oraz odblokowanie po Succeeded.
+    // Po co: eliminuje wyścigi (race conditions) dwóch agentów pracujących jednocześnie nad tym samym zadaniem.
     [Fact]
     public async Task Start_run_conflicts_while_queued_or_running_but_allows_rerun_after_completion()
     {
@@ -160,6 +171,8 @@ public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- GET /runs/{runId}/logs ----------
 
+    // Co testuje: paginację kursorową logów uruchomienia za pomocą parametru ?after=<lastId> i izolację między projektami.
+    // Po co: RunLogModal na frontendzie odpytuje serwer co chwilę tylko o nowe wpisy bez duplikowania i zbędnego transferu.
     [Fact]
     public async Task Get_run_logs_supports_cursor_pagination_via_after_query()
     {
@@ -201,6 +214,8 @@ public class RunTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Authorization ----------
 
+    // Co testuje: egzekwowanie uprawnienia RunAgents — odczyt logów dozwolony (200), uruchomienie agenta zablokowane (403).
+    // Po co: chroni kosztowne/autonomiczne uruchamianie agentów przed nieuprawnionymi użytkownikami.
     [Fact]
     public async Task Member_without_RunAgents_can_read_runs_and_logs_but_gets_403_on_trigger()
     {

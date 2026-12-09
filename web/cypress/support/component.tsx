@@ -1,3 +1,8 @@
+/**
+ * Konfiguracja wsparcia testów komponentowych Cypress (`cy.mountWithProviders`).
+ * Co robi: rejestruje niestandardową komendę montującą komponenty React wewnątrz rzeczywistej przeglądarki
+ * z dostawcami MantineProvider, Notifications, TanStack Query oraz MemoryRouter.
+ */
 import React from 'react'
 import { mount, type MountOptions, type MountReturn } from 'cypress/react'
 import { MantineProvider, createTheme } from '@mantine/core'

@@ -9,6 +9,10 @@ public record ValidationProblem(string? Title, int? Status, Dictionary<string, s
 public record InfoResponse(string Email, bool IsEmailConfirmed);
 public record TwoFactorResponse(string SharedKey, int RecoveryCodesLeft, bool IsTwoFactorEnabled, bool IsMachineRemembered);
 
+/// <summary>
+/// Metody pomocnicze dla testów integracyjnych uwierzytelniania (rejestracja, logowanie, ustawianie nagłówka Bearer
+/// oraz automatyczne potwierdzanie adresu e-mail na podstawie wiadomości przechwyconych przez <see cref="FakeEmailSender"/>).
+/// </summary>
 public static class AuthHelper
 {
     public const string DefaultPassword = "Passw0rd!123";

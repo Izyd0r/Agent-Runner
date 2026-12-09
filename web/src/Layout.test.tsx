@@ -5,7 +5,14 @@ import Layout from './Layout'
 import { renderWithProviders, seedAuthSession } from './test/render'
 import { getToken } from './api'
 
+/**
+ * Testy komponentowe powłoki aplikacji (Layout) i cyklu życia sesji użytkownika.
+ * Co testują: wyświetlanie danych konta w nagłówku, zmianę kolorów licznika sesji przy progach 5 min (warning)
+ * i 1 min (critical), automatyczne wylogowanie po wygaśnięciu tokena oraz przedłużenie sesji przy aktywności.
+ * Po co są: używają sztucznego zegara (vi.useFakeTimers), aby niezawodnie przetestować logikę wygasania sesji bez czekania 60 minut.
+ */
 describe('Layout shell & session lifecycle', () => {
+  // Sprawdza wyświetlenie nazwy użytkownika, inicjałów w awatarze oraz normalnego stanu timera sesji.
   it('renders user display name, initials, and normal session countdown badge', async () => {
     renderWithProviders(
       <Layout>
@@ -22,6 +29,7 @@ describe('Layout shell & session lifecycle', () => {
     expect(timer).toHaveAttribute('data-severity', 'normal')
   })
 
+  // Sprawdza progi wizualne licznika czasu sesji: normal -> warning (<=5m) -> critical (<=1m).
   it('switches countdown badge severity at warning (<=5m) and critical (<=1m) thresholds', () => {
     vi.useFakeTimers()
     try {
@@ -50,6 +58,7 @@ describe('Layout shell & session lifecycle', () => {
     }
   })
 
+  // Sprawdza wyczyszczenie tokena i przekierowanie do /auth natychmiast po upływie czasu wygaśnięcia.
   it('logs out automatically and redirects to /auth when session expires', () => {
     vi.useFakeTimers()
     try {
@@ -75,6 +84,7 @@ describe('Layout shell & session lifecycle', () => {
     }
   })
 
+  // Sprawdza resetowanie wizualnego odliczania sesji do 60:00 po zdarzeniu aktywności użytkownika (pointerdown).
   it('extends visual session timer on pointerdown activity', () => {
     vi.useFakeTimers()
     try {

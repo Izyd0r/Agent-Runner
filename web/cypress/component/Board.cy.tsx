@@ -1,3 +1,15 @@
+/**
+ * Plik testów komponentowych Cypress: Tablica Kanban (Board) z biblioteką @dnd-kit w prawdziwym DOM.
+ *
+ * Co testuje:
+ * - Przeciąganie karty zadania między kolumnami za pomocą zdarzeń wskaźnika z poszanowaniem progu aktywacji 6 px.
+ * - Blokowanie propagacji kliknięcia z uchwytu przeciągania i menu akcji karty, aby nie otwierały szuflady szczegółów zadania.
+ * - Otwieranie szuflady zadania (Task Detail Drawer) oraz zapis opisu skrótem klawiszowym Ctrl+Enter.
+ *
+ * Po co jest:
+ * Biblioteka @dnd-kit oblicza kolizje za pomocą getBoundingClientRect() oraz zdarzeń PointerEvent w rzeczywistej przeglądarce —
+ * testowanie tego wyłącznie w jsdom nie daje gwarancji poprawnego działania przeciągania w produkcji.
+ */
 import Board from '../../src/Board'
 import {
   ALL_PERMISSIONS,
@@ -74,6 +86,7 @@ describe('Board Component (Real DOM & @dnd-kit)', () => {
     }).as('moveTask')
   })
 
+  // Test weryfikuje rzeczywisty przepływ drag-and-drop w @dnd-kit: ruch o 3 px nie inicjuje przeciągania, a powyżej 6 px przenosi kartę do kolumny Docelowej.
   it('drags a task card across columns respecting the 6px activation distance', () => {
     cy.mountWithProviders(<Board projectId={PROJECT_ID} project={project} />)
     cy.wait(['@getColumns', '@getTasks'])
@@ -113,6 +126,7 @@ describe('Board Component (Real DOM & @dnd-kit)', () => {
     cy.wait('@moveTask').its('request.body.columnId').should('eq', COL_DONE)
   })
 
+  // Test sprawdza izolację zdarzeń kliknięcia na uchwycie przeciągania i menu kontekstowym (nie otwierają niechcianego modalu/szuflady).
   it('stops click propagation on drag handle and overflow menu so drawer stays closed', () => {
     cy.mountWithProviders(<Board projectId={PROJECT_ID} project={project} />)
     cy.wait('@getTasks')
@@ -125,6 +139,7 @@ describe('Board Component (Real DOM & @dnd-kit)', () => {
     cy.get('[role="dialog"]').should('not.exist')
   })
 
+  // Test weryfikuje edycję opisu zadania bezpośrednio w szufladzie szczegółów oraz wysłanie żądania PUT skrótem Ctrl+Enter.
   it('opens Task Detail Drawer on card click and supports inline Ctrl+Enter description save', () => {
     cy.intercept('PUT', `/api/projects/${PROJECT_ID}/tasks/${TASK_ID}`, req => {
       req.reply({ statusCode: 200, body: { ...tasks[0], ...req.body } })

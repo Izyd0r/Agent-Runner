@@ -12,7 +12,14 @@ const baseUser: Me = {
   roleTitle: 'Staff Engineer',
 }
 
+/**
+ * Testy jednostkowe/komponentowe modalu ustawień konta (AccountModal) w Vitest + React Testing Library + MSW.
+ * Co testują: edycję profilu użytkownika (wraz z aktualizacją cache React Query), zmianę adresu e-mail
+ * z obsługą konfliktu 409 oraz walidację i zmianę hasła.
+ * Po co są: gwarantują poprawną walidację formularzy Mantine i synchronizację stanu konta bez przeładowania strony.
+ */
 describe('AccountModal', () => {
+  // Sprawdza aktualizację pól profilu i natychmiastowy zapis zmian w cache React Query pod kluczem ['me'].
   it('updates profile fields and writes updated user to React Query cache', async () => {
     const user = userEvent.setup()
     const { queryClient } = renderWithProviders(
@@ -36,6 +43,7 @@ describe('AccountModal', () => {
     })
   })
 
+  // Sprawdza wyświetlenie błędu 409 przy zajętym e-mailu oraz poprawną zmianę po podaniu wolnego adresu i hasła.
   it('validates duplicate email conflict (409) and updates email with valid password', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AccountModal opened onClose={vi.fn()} user={baseUser} />, {
@@ -62,6 +70,7 @@ describe('AccountModal', () => {
     await waitFor(() => expect(pwInput).toHaveValue(''))
   })
 
+  // Sprawdza walidację zgodności haseł po stronie klienta oraz zapis nowego hasła po poprawieniu potwierdzenia.
   it('validates password confirmation mismatch and updates password', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AccountModal opened onClose={vi.fn()} user={baseUser} />, {

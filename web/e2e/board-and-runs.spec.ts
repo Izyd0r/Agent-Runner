@@ -1,6 +1,18 @@
+/**
+ * Testy End-to-End (Playwright): Tablica Kanban i wykonywanie zadań przez agenta AI.
+ *
+ * Co testuje:
+ * - Wejście do projektu w trybie szybkiej sesji demonstracyjnej (`?autostart=1`).
+ * - Tworzenie niestandardowej kolumny tablicy oraz szybkie dodawanie nowego zadania w kolumnie domyślnej.
+ * - Uruchomienie agenta z poziomu szuflady zadania (`Run prompt`) i obserwację strumieniowego odświeżania logów aż do otwarcia Pull Requesta.
+ *
+ * Po co jest:
+ * Weryfikuje główną wartość biznesową aplikacji end-to-end: od zarządzania zadaniem na tablicy po asynchroniczny podgląd wykonania agenta.
+ */
 import { test, expect } from '@playwright/test'
 
 test.describe('Kanban Board & Agent Run Execution E2E', () => {
+  // Scenariusz sprawdza pełną ścieżkę pracy użytkownika na tablicy: dodanie kolumny i zadania, start agenta i odbiór końcowego linku do PR.
   test('creates a task, edits in drawer, dispatches agent run, and streams live logs to completion', async ({ page }) => {
     await page.goto('/?autostart=1')
     await page.getByText('AgentHub Core').click()

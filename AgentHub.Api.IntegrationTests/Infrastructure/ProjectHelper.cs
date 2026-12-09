@@ -34,6 +34,10 @@ public record RoleDto(
     bool IsDefault,
     List<string> Permissions);
 
+/// <summary>
+/// Metody pomocnicze dla testów integracyjnych projektów, ról oraz członków zespołu.
+/// Ułatwiają szybkie tworzenie projektów, niezależnych klientów użytkowników z własnymi tokenami oraz niestandardowych ról RBAC.
+/// </summary>
 public static class ProjectHelper
 {
     public static async Task<Guid> CreateProjectAsync(

@@ -4,6 +4,12 @@ using Shouldly;
 
 namespace AgentHub.Api.IntegrationTests.Tasks;
 
+/// <summary>
+/// Testy integracyjne zadań na tablicy Kanban (/api/projects/{projectId}/tasks/*).
+/// Cel: weryfikacja domyślnego umieszczania w pierwszej kolumnie, przypisywania do człowieka lub agenta (z wykluczeniem obu naraz),
+/// przenoszenia zadań między kolumnami (PATCH /move), walidacji odwołań międzyprojektowych (400/404)
+/// oraz egzekwowania uprawnień RBAC (CreateTasks, EditTasks, MoveTasks, DeleteTasks).
+/// </summary>
 public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private record ColumnDto(Guid Id, string Name, string Color, int Position, bool IsReviewTarget);
@@ -21,6 +27,8 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- POST & GET ----------
 
+    // Co testuje: tworzenie zadania w domyślnej pierwszej kolumnie tablicy z rosnącą wartością Position.
+    // Po co: gwarantuje spójne układanie nowo dodanych kart Kanban na górze/dole pierwszej kolumny.
     [Fact]
     public async Task Create_task_defaults_to_first_column_and_increments_position()
     {
@@ -102,6 +110,8 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
         agentTask.AssigneeAgentId.ShouldBe(agent.Id);
     }
 
+    // Co testuje: walidację tworzenia zadania — zakaz pustego tytułu, podwójnego przypisania (człowiek+agent) oraz obcych ID (400).
+    // Po co: utrzymuje jednoznaczność wykonawcy zadania oraz izolację odwołań wewnątrz jednego projektu.
     [Fact]
     public async Task Create_task_validation_cases_return_400()
     {
@@ -241,6 +251,8 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- PATCH /{id}/move ----------
 
+    // Co testuje: przenoszenie zadania (PATCH /move) między kolumnami oraz blokadę przeniesienia do kolumny z innego projektu.
+    // Po co: obsługuje operację Drag & Drop na tablicy Kanban i pilnuje granic projektu.
     [Fact]
     public async Task Move_task_updates_column_and_position_and_validates_target_column()
     {
@@ -304,6 +316,8 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     // ---------- Authorization ----------
 
+    // Co testuje: egzekwowanie uprawnień RBAC dla zadań (CreateTasks, EditTasks, MoveTasks, DeleteTasks -> 403 dla roli Viewer).
+    // Po co: potwierdza, że wszystkie mutacje na tablicy wymagają odpowiedniej flagi uprawnień.
     [Fact]
     public async Task Member_without_task_permissions_can_read_but_gets_403_on_mutations()
     {

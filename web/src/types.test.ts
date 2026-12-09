@@ -13,7 +13,14 @@ import {
   type Project,
 } from './types'
 
+/**
+ * Testy kontraktów typów i stałych (types.ts) względem modeli domenowych backendu (Entities.cs).
+ * Co testują: paletę 8 kolorów kolumn, zgodność przesunięć bitowych ProjectPermission z flagami C#,
+ * domyślne kolumny/model/temperaturę agenta, mapowanie kolorów RunStatus oraz funkcje hasPerm i isActive.
+ * Po co są: wykrywają natychmiast rozbieżność kontraktów między frontendem TypeScript a backendem .NET.
+ */
 describe('types & Entities.cs contracts', () => {
+  // Sprawdza zgodność listy kolorów kolumn/ról z dozwolonymi wartościami w ColumnEndpoints i RoleEndpoints.
   it('keeps the 8 column colors synced with backend ColumnEndpoints/RoleEndpoints', () => {
     expect(COLUMN_COLORS).toEqual([
       'gray',
@@ -27,6 +34,7 @@ describe('types & Entities.cs contracts', () => {
     ])
   })
 
+  // Sprawdza unikalność przesunięć bitowych uprawnień (1<<0 .. 1<<10) oraz zgodność maski DefaultMember.
   it('matches ProjectPermission [Flags] bitmask shifts and DefaultMember mask in Entities.cs', () => {
     expect(PERMISSION_BITS.CreateTasks).toBe(1 << 0)
     expect(PERMISSION_BITS.ManageRoles).toBe(1 << 10)
@@ -52,6 +60,7 @@ describe('types & Entities.cs contracts', () => {
     expect(Object.keys(RUN_COLOR)).toEqual(['Queued', 'Running', 'Succeeded', 'Failed'])
   })
 
+  // Testy pomocnika RBAC hasPerm (właściciel ma zawsze pełny dostęp, pozostali zgodnie z listą permissions).
   describe('hasPerm', () => {
     it('returns false when project is undefined', () => {
       expect(hasPerm(undefined, 'CreateTasks')).toBe(false)
@@ -85,6 +94,7 @@ describe('types & Entities.cs contracts', () => {
     })
   })
 
+  // Testy pomocnika isActive określającego, czy uruchomienie nadal trwa (Queued lub Running).
   describe('isActive', () => {
     it('returns true only for Queued and Running runs', () => {
       expect(isActive({ status: 'Queued' })).toBe(true)

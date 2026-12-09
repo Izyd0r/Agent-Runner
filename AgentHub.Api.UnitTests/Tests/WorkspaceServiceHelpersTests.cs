@@ -3,10 +3,18 @@ using Shouldly;
 
 namespace AgentHub.Api.UnitTests;
 
+/// <summary>
+/// Testy jednostkowe funkcji pomocniczych <see cref="WorkspaceService"/>: walidacji adresów GitHub (IsValidUrl)
+/// oraz generowania bezpiecznych nazw gałęzi Git (Slugify).
+/// Cel: zapobieganie wstrzykiwaniu poleceń powłoki (command injection) przez URL repozytorium, blokowanie
+/// innych hostów/protokołów niż HTTPS github.com oraz zapewnienie poprawnych i skróconych slugów gałęzi.
+/// </summary>
 public sealed class WorkspaceServiceHelpersTests
 {
     // ---------- IsValidUrl ----------
 
+    // Co testuje: akceptację poprawnych adresów HTTPS github.com (z .git lub bez oraz ze slashem końcowym).
+    // Po co: potwierdza, że legalne formaty URL repozytoriów użytkowników przechodzą walidację przed git clone.
     [Theory]
     [InlineData("https://github.com/owner/repo")]
     [InlineData("https://github.com/owner/repo.git")]
@@ -18,6 +26,8 @@ public sealed class WorkspaceServiceHelpersTests
         WorkspaceService.IsValidUrl(url).ShouldBeTrue();
     }
 
+    // Co testuje: odrzucanie protokołów http/git/file/ssh, innych hostów (spoofing) oraz prób wstrzyknięcia powłoki (; $() \n ..).
+    // Po co: krytyczna ochrona przed wstrzykiwaniem poleceń (Command Injection) i kradzieżą tokenów PAT.
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -42,6 +52,8 @@ public sealed class WorkspaceServiceHelpersTests
 
     // ---------- Slugify ----------
 
+    // Co testuje: normalizację tekstów do małych liter i myślników oraz fallback na "item" przy braku znaków ASCII.
+    // Po co: gwarantuje poprawne i bezpieczne nazwy gałęzi Git (agent/<zadanie>/<agent>-try-<n>) niezależnie od tytułu zadania.
     [Theory]
     [InlineData("Fix Login Bug", "fix-login-bug")]
     [InlineData("  Multiple   Spaces---And___Symbols!!  ", "multiple-spaces-and-symbols")]

@@ -1,6 +1,18 @@
+/**
+ * Testy End-to-End (Playwright): Uwierzytelnianie i cykl resetowania hasła.
+ *
+ * Co testuje:
+ * - Przekierowanie niezalogowanego użytkownika ze strony głównej `/` na `/auth`.
+ * - Pełną ścieżkę rejestracji nowego konta i automatycznego zalogowania do widoku projektów.
+ * - Wylogowanie przez menu konta, wysłanie prośby o reset hasła oraz ustawienie nowego hasła z linku głębokiego (`?mode=reset`).
+ *
+ * Po co jest:
+ * Sprawdza integrację routingu (React Router), formularzy Mantine, zarządzania tokenami w localStorage oraz warstwy API w prawdziwej przeglądarce.
+ */
 import { test, expect } from '@playwright/test'
 
 test.describe('Authentication & Password Reset E2E', () => {
+  // Scenariusz krytyczny (Critical User Journey): od wejścia bez sesji, przez rejestrację i wylogowanie, po zresetowanie hasła z linku e-mail.
   test('redirects unauthenticated root traffic to /auth and supports full register -> logout -> reset flow', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/auth/)

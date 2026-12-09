@@ -1,3 +1,14 @@
+/**
+ * Testy End-to-End (Playwright): Zarządzanie projektami i tokenem GitHub PAT.
+ *
+ * Co testuje:
+ * - Tworzenie nowego projektu z adresem repozytorium GitHub.
+ * - Bezpieczne dopisanie tokena GitHub PAT w edycji projektu, a następnie jego usunięcie (weryfikacja zablokowania pola przy zaznaczonym czyszczeniu).
+ * - Trwałe usunięcie projektu z potwierdzeniem w oknie modalnym.
+ *
+ * Po co jest:
+ * Potwierdza kompletny cykl CRUD projektu oraz obsługę wrażliwego pola tokena GitHub PAT z poziomu interfejsu użytkownika.
+ */
 import { test, expect } from '@playwright/test'
 
 test.describe('Projects & GitHub PAT Lifecycle E2E', () => {
@@ -6,6 +17,7 @@ test.describe('Projects & GitHub PAT Lifecycle E2E', () => {
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
   })
 
+  // Scenariusz CRUD: utworzenie projektu, zapis i wyczyszczenie tokena PAT w modalu edycji oraz usunięcie projektu z listy.
   test('creates a project, adds and clears a GitHub PAT, then deletes the project', async ({ page }) => {
     await page.getByRole('button', { name: 'New project' }).click()
     const createDialog = page.getByRole('dialog')

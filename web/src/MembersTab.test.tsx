@@ -7,7 +7,14 @@ import { DEMO_PROJECT_ID, mockDb } from './mocks/db'
 
 const ownerProject = mockDb.projects[0]
 
+/**
+ * Testy komponentowe zakładki MembersTab oraz zarządzania niestandardowymi rolami RBAC.
+ * Co testują: listę członków (z ochroną właściciela przed usunięciem), zapraszanie nowych osób (obsługa 404/409/204),
+ * usuwanie członków, tworzenie ról z pogrupowanymi uprawnieniami, blokadę duplikatów nazw oraz zachowanie SetNull po usunięciu roli.
+ * Po co są: zapewniają spójność UI zarządzania zespołem i uprawnieniami z regułami integralności bazy AppDb.
+ */
 describe('MembersTab & Custom Roles', () => {
+  // Sprawdza widoczność plakietki Owner bez przycisku usunięcia oraz wyświetlanie domyślnych ról projektu.
   it('displays owner badge without remove action and shows seeded roles', async () => {
     renderWithProviders(<MembersTab projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
       authenticated: true,
@@ -20,6 +27,7 @@ describe('MembersTab & Custom Roles', () => {
     expect(screen.getByText('Read-only (no write permissions)')).toBeInTheDocument()
   })
 
+  // Sprawdza obsługę wszystkich ścieżek zapraszania: nieznany użytkownik (404), duplikat (409) i sukces (204).
   it('invites a registered user and surfaces 404/409 errors', async () => {
     const user = userEvent.setup()
     renderWithProviders(<MembersTab projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
@@ -59,6 +67,7 @@ describe('MembersTab & Custom Roles', () => {
     })
   })
 
+  // Sprawdza formularz nowej roli (grupy uprawnień, blokada pustego submita) oraz usunięcie utworzonej roli.
   it('creates and deletes a custom role with grouped permission checkboxes', async () => {
     const user = userEvent.setup()
     renderWithProviders(<MembersTab projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
@@ -88,6 +97,7 @@ describe('MembersTab & Custom Roles', () => {
     })
   })
 
+  // Sprawdza obsługę błędu 409 przy próbie utworzenia roli o istniejącej już nazwie w projekcie.
   it('rejects duplicate role names per AppDb unique index (ProjectId, Name)', async () => {
     const user = userEvent.setup()
     renderWithProviders(<MembersTab projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
@@ -102,6 +112,7 @@ describe('MembersTab & Custom Roles', () => {
     expect(await screen.findByText('A role with this name already exists.')).toBeInTheDocument()
   })
 
+  // Sprawdza, czy usunięcie roli ustawia członkowi roleId = null ("No Role"), zgodnie z DeleteBehavior.SetNull.
   it('sets assigned member roleId to null (No Role) when deleting their role (DeleteBehavior.SetNull)', async () => {
     const user = userEvent.setup()
     renderWithProviders(<MembersTab projectId={DEMO_PROJECT_ID} project={ownerProject} />, {
